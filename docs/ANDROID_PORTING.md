@@ -10,6 +10,8 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 - Its host is not a complete Android-ready app. It contains an iOS UIKit/Objective-C++ shell, iOS-specific audio, touch UI and build configuration.
 - The iOS project can select the ReXGlue Xenos Vulkan renderer as an alternative to its Metal renderer. Its documented build links `rexgpu-xenos-vulkan`; MoltenVK supplies Vulkan on iOS.
 - ReXGlue 0.13.1 already has Android-specific platform flags, Android Vulkan surface declarations (`VK_KHR_android_surface`), Android Vulkan loader name (`libvulkan.so`) and Android shared-memory/threading code.
+- Android's Bionic libc provides pthread and realtime APIs directly; it has no separate `libpthread` or `librt`. ReXGlue's POSIX base target linked those Linux libraries unconditionally, so a second patch adds an Android-specific link branch that keeps `libdl` only.
+- ReXGlue's base target requires Iconv. Bionic's `iconv_open`, `iconv` and `iconv_close` were introduced in Android API 28, so the initial Android build target is API 28 rather than API 26.
 - **Important blocker identified in source:** ReXGlue 0.13.1's top-level CMake platform detection still rejects Android and reports that only Windows, Linux and macOS are supported. Android support in individual source files is therefore not proof that the SDK currently builds as an Android target.
 - The iOS host requires replacement/adaptation of its UIKit lifecycle, input overlay, audio driver, storage paths and packaging. The game-specific PowerPC manifest and game fixes are separate from that host layer.
 - The upstream SaintsRow3iOS repository does not show a published release, and its project-specific reuse terms need review before any of its host code is copied. ReXGlue itself identifies its SDK under BSD-3-Clause.
@@ -17,7 +19,7 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 ## Porting route
 
 1. Pin and audit the exact ReXGlue revision and the SaintsRow3iOS source revision. Check upstream licenses before copying or modifying any project-specific files.
-2. Build ReXGlue's ARM64 Android runtime with the Android NDK. First patch the platform detection/output naming and then resolve every Android compile/link failure; do not assume the existing Android macros are sufficient.
+2. Build ReXGlue's ARM64 Android runtime with the Android NDK. Apply the platform detection/output naming patch and the Bionic library-link patch, then resolve every Android compile/link failure; do not assume the existing Android macros are sufficient.
 3. Build a minimal Android host around the existing title runtime and SDL3/Android activity lifecycle. Use the existing Xenos Vulkan backend and Android surface path; do not introduce a second renderer prematurely.
 4. Replace iOS-only audio with an Android audio driver, and adapt touch/gamepad input and app pause/resume.
 5. Stage the user's own verified game image privately, run ReXGlue code generation, and verify that the translated executable links against the Android runtime.
@@ -30,7 +32,7 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 
 This gate does not claim the game boots. It isolates the platform port before adding proprietary game data or attempting a full game build.
 
-A pinned preparation script and an initial CMake patch are now in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`. They have been committed but have not yet been applied to a full SDK checkout or build-tested.
+A pinned preparation script, Android platform patch and Bionic link patch are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`. A GitHub Actions workflow at `.github/workflows/android-runtime.yml` is configured to build the full SDK for `arm64-v8a` with API 28 and the shared C++ runtime. The workflow result has not yet been observed, so these patches remain unverified until that build runs green.
 
 ## Known unknowns
 
