@@ -86,6 +86,66 @@ replace_once(
   for (size_t i = 0; i < kReporterSignals.size(); ++i) {""",
 )
 
+# ReXGlue v0.13.1 calls a GetAndroidAPILevel() helper that does not exist in
+# this SDK. The Android port's minimum API is 28, so API-26 symbols are available;
+# resolve them dynamically and retain the existing fallback if a symbol is absent.
+replace_once(
+    "src/base/memory_posix.cpp",
+    """void AndroidInitialize() {
+  if (rex::GetAndroidAPILevel() >= 26) {
+    libandroid_ = dlopen("libandroid.so", RTLD_NOW);
+    REX_ASSERT(libandroid_ != nullptr);
+    if (libandroid_) {
+      android_ASharedMemory_create_ = reinterpret_cast<decltype(android_ASharedMemory_create_)>(
+          dlsym(libandroid_, "ASharedMemory_create"));
+      REX_ASSERT(android_ASharedMemory_create_ != nullptr);
+    }
+  }
+}""",
+    """void AndroidInitialize() {
+  libandroid_ = dlopen("libandroid.so", RTLD_NOW);
+  REX_ASSERT(libandroid_ != nullptr);
+  if (libandroid_) {
+    android_ASharedMemory_create_ = reinterpret_cast<decltype(android_ASharedMemory_create_)>(
+        dlsym(libandroid_, "ASharedMemory_create"));
+    REX_ASSERT(android_ASharedMemory_create_ != nullptr);
+  }
+}""",
+)
+replace_once(
+    "src/base/threading_posix.cpp",
+    """void AndroidInitialize() {
+  if (rex::GetAndroidAPILevel() >= 26) {
+    g_android_libc = dlopen("libc.so", RTLD_NOW);
+    REX_ASSERT(g_android_libc != nullptr);
+    if (g_android_libc) {
+      g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
+          dlsym(g_android_libc, "pthread_getname_np"));
+      REX_ASSERT(g_android_pthread_getname_np != nullptr);
+    }
+  }
+}""",
+    """void AndroidInitialize() {
+  g_android_libc = dlopen("libc.so", RTLD_NOW);
+  REX_ASSERT(g_android_libc != nullptr);
+  if (g_android_libc) {
+    g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
+        dlsym(g_android_libc, "pthread_getname_np"));
+    REX_ASSERT(g_android_pthread_getname_np != nullptr);
+  }
+}""",
+)
+replace_once(
+    "src/base/memory_posix.cpp",
+    "FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, size_t length,\n                                          PageAccess access, [[maybe_unused]] bool commit)",
+    "FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, size_t length,\n                                          [[maybe_unused]] PageAccess access, [[maybe_unused]] bool commit)",
+)
+replace_once(
+    "src/base/memory_posix.cpp",
+    "void CloseFileMappingHandle(FileMappingHandle handle, const std::filesystem::path& path) {",
+    "void CloseFileMappingHandle(FileMappingHandle handle,\n                            [[maybe_unused]] const std::filesystem::path& path) {",
+)
+
 # Bionic provides pthread and realtime APIs from libc; only libdl is separate.
 replace_once(
     "src/base/CMakeLists.txt",
@@ -367,11 +427,13 @@ checks = {
     root / "src/gpu/xenos/host/vulkan/vulkan_presenter.cpp": "vkCreateAndroidSurfaceKHR",
     root / "src/ui/sdl3/sdl3_ui_driver.cpp": "SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER",
     root / "src/base/platform/file_posix.cpp": "defined(__ANDROID__)",
+    root / "src/base/memory_posix.cpp": "android_ASharedMemory_create_",
+    root / "src/base/threading_posix.cpp": "g_android_pthread_getname_np",
     root / "src/gpu/CMakeLists.txt": "NOT WIN32 AND NOT APPLE AND NOT ANDROID",
     root / "thirdparty/CMakeLists.txt": "UNIX AND NOT APPLE AND NOT ANDROID",
 }
 for path, needle in checks.items():
     if needle not in path.read_text(encoding="utf-8"):
         raise SystemExit(f"Android patch verification failed: {path.relative_to(root)} lacks {needle!r}")
-
+\nfor relative_path in ("src/base/memory_posix.cpp", "src/base/threading_posix.cpp"):\n    if "GetAndroidAPILevel" in (root / relative_path).read_text(encoding="utf-8"):\n        raise SystemExit(f"Android patch verification failed: unresolved GetAndroidAPILevel remains in {relative_path}")\n
 print("Applied and verified the six Android ARM64 adaptations on ReXGlue.")
