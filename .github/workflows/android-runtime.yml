@@ -54,6 +54,8 @@ jobs:
           git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0004-android-vulkan-surface.patch"
           git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0005-android-library-path.patch"
           git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0005-android-library-path.patch"
+          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0006-sdl-android-backends.patch"
+          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0006-sdl-android-backends.patch"
 
       - name: Configure Android runtime
         run: |
