@@ -43,6 +43,44 @@ replace_once(
     'message(FATAL_ERROR "Unsupported platform. ReXGlue Android port currently targets arm64-v8a; other supported platforms are Windows, Linux, and macOS.")',
 )
 
+# Bionic does not expose glibc's execinfo backtrace API. Keep signal/context
+# crash reporting on Android, but omit this optional native stack walk there.
+replace_once(
+    "src/base/crash_posix.cpp",
+    "#include <execinfo.h>\n",
+    "#if !REX_PLATFORM_ANDROID\n#include <execinfo.h>\n#endif\n",
+)
+replace_once(
+    "src/base/crash_posix.cpp",
+    """void LogBacktrace() {
+  void* frames[kBacktraceFrames] = {};
+  const int count = backtrace(frames, kBacktraceFrames);
+  for (int i = 0; i < count; ++i) {
+    WriteBacktraceFrame(static_cast<u32>(i), reinterpret_cast<u64>(frames[i]));
+  }
+}""",
+    """void LogBacktrace() {
+#if !REX_PLATFORM_ANDROID
+  void* frames[kBacktraceFrames] = {};
+  const int count = backtrace(frames, kBacktraceFrames);
+  for (int i = 0; i < count; ++i) {
+    WriteBacktraceFrame(static_cast<u32>(i), reinterpret_cast<u64>(frames[i]));
+  }
+#endif
+}""",
+)
+replace_once(
+    "src/base/crash_posix.cpp",
+    """  void* primed = nullptr;
+  backtrace(&primed, 1);
+  for (size_t i = 0; i < kReporterSignals.size(); ++i) {""",
+    """#if !REX_PLATFORM_ANDROID
+  void* primed = nullptr;
+  backtrace(&primed, 1);
+#endif
+  for (size_t i = 0; i < kReporterSignals.size(); ++i) {""",
+)
+
 # Bionic provides pthread and realtime APIs from libc; only libdl is separate.
 replace_once(
     "src/base/CMakeLists.txt",
@@ -318,6 +356,7 @@ replace_once(
 checks = {
     root / "CMakeLists.txt": 'set(REX_PLATFORM "android-arm64")',
     root / "src/base/CMakeLists.txt": "fiber_android.cpp",
+    root / "src/base/crash_posix.cpp": "#if !REX_PLATFORM_ANDROID",
     root / "src/base/threading_posix.cpp": "REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID",
     root / "src/gpu/xenos/host/surface.h": "kAndroidNativeWindow",
     root / "src/gpu/xenos/host/vulkan/vulkan_presenter.cpp": "vkCreateAndroidSurfaceKHR",
