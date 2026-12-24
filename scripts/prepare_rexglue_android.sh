@@ -24,6 +24,7 @@ git -C "$DEST" apply "$ROOT/patches/rexglue/0002-bionic-system-libraries.patch"
 
 grep -q 'set(REX_PLATFORM "android-arm64")' "$DEST/CMakeLists.txt"
 grep -q 'VK_USE_PLATFORM_ANDROID_KHR' "$DEST/src/gpu/xenos/host/vulkan/api.h"
+grep -q 'elseif (ANDROID)' "$DEST/src/base/CMakeLists.txt"
 
 echo "Prepared ReXGlue $SDK_REF for the initial Android arm64 CMake target."
 echo "Source: $DEST"
