@@ -65,7 +65,7 @@ index 0000000..0000000 100644
 +  else ()
 +    target_sources(rexbase PRIVATE fiber_posix.cpp)
 +  endif ()
-@@ -140,1 +145,1 @@
+@@ -140,1 +144,1 @@
 -    exception_handler_posix.cpp fiber_posix.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON
 +    exception_handler_posix.cpp fiber_posix.cpp fiber_android.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON
 diff --git a/src/base/fiber_posix.cpp b/src/base/fiber_posix.cpp
