@@ -125,7 +125,50 @@ replace_once(
 }""",
 )
 # Create a dedicated Android backend; keep the upstream POSIX file untouched.
-posix_# Install the Android-only fiber implementation carried in the reviewed patch.
+posix_threading = root / "src/base/threading_posix.cpp"
+android_threading = root / "src/base/threading_android.cpp"
+if android_threading.exists():
+    raise SystemExit("src/base/threading_android.cpp already exists; refusing to overwrite")
+shutil.copyfile(posix_threading, android_threading)
+android_text = android_threading.read_text(encoding="utf-8")
+android_text = android_text.replace("base/threading_posix.cpp", "base/threading_android.cpp", 1)
+android_text = android_text.replace(
+    'static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC, "This file is POSIX-only");',
+    'static_assert(REX_PLATFORM_ANDROID, "This file is Android-only");',
+    1,
+)
+if android_text.count("#include <rex/main_android.h>") != 1:
+    raise SystemExit("threading_android.cpp: expected Android helper include exactly once")
+android_text = android_text.replace("#include <rex/main_android.h>\\n", "", 1)
+old_init = """void AndroidInitialize() {
+  if (rex::GetAndroidAPILevel() >= 26) {
+    g_android_libc = dlopen("libc.so", RTLD_NOW);
+    REX_ASSERT(g_android_libc != nullptr);
+    if (g_android_libc) {
+      g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
+          dlsym(g_android_libc, "pthread_getname_np"));
+      REX_ASSERT(g_android_pthread_getname_np != nullptr);
+    }
+  }
+}"""
+new_init = """void AndroidInitialize() {
+  g_android_libc = dlopen("libc.so", RTLD_NOW);
+  REX_ASSERT(g_android_libc != nullptr);
+  if (g_android_libc) {
+    g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
+        dlsym(g_android_libc, "pthread_getname_np"));
+  }
+}"""
+if android_text.count(old_init) != 1:
+    raise SystemExit("threading_android.cpp: expected one AndroidInitialize block")
+android_text = android_text.replace(old_init, new_init, 1)
+linux_guards = "#if REX_PLATFORM_LINUX\\n"
+if android_text.count(linux_guards) != 2:
+    raise SystemExit("threading_android.cpp: expected two Linux robust-mutex guards")
+android_text = android_text.replace(linux_guards, "#if REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID\\n")
+android_threading.write_text(android_text, encoding="utf-8")
+
+# Install the Android-only fiber implementation carried in the reviewed patch.
 fiber_patch = (repo / "patches/rexglue/0003-android-aarch64-fibers.patch").read_text(
     encoding="utf-8"
 )
