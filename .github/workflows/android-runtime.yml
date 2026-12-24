@@ -98,12 +98,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Android SDK components
-        uses: android-actions/setup-android@v3
-
-      - name: Install pinned NDK and SDK packages
+      - name: Accept licenses and install Android SDK packages
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-35" \
+          SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)"
+          yes | "$SDKM" --licenses > /dev/null
+          "$SDKM" --install "platform-tools" "platforms;android-35" \
             "build-tools;35.0.0" "ndk;29.0.14206865"
 
       - name: Fetch pinned ReXGlue SDK (SDL3 headers)
