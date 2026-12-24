@@ -254,6 +254,9 @@ replace_once(
     "src/base/CMakeLists.txt",
     """            utf8_posix.cpp
   )
+  if (APPLE)""",
+    """            utf8_posix.cpp
+  )
   if (ANDROID)
     target_sources(rexbase PRIVATE threading_android.cpp fiber_android.cpp)
   else ()
@@ -261,6 +264,7 @@ replace_once(
   endif ()
   if (APPLE)""",
 )
+
 replace_once(
     "src/base/CMakeLists.txt",
     "exception_handler_posix.cpp fiber_posix.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON",
