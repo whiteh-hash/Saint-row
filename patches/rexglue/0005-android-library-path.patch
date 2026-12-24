@@ -14,7 +14,7 @@ diff --git a/src/base/platform/file_posix.cpp b/src/base/platform/file_posix.cpp
 index 0000000..0000000 100644
 --- a/src/base/platform/file_posix.cpp
 +++ b/src/base/platform/file_posix.cpp
-@@ -42,4 +42,10 @@ std::filesystem::path GetExecutablePath() {
+@@ -42,3 +42,10 @@ std::filesystem::path GetExecutablePath() {
 -#else
 +#elif defined(__ANDROID__)
 +  Dl_info info{};
