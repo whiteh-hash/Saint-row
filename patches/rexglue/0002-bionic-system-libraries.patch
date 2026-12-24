@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Saint-row Android port
+Subject: [PATCH] base: avoid Linux-only pthread and rt libraries on Android
+
+Bionic exposes pthread and realtime APIs through libc; Android has no
+separate libpthread or librt. dlopen/dlsym still require libdl.
+
+---
+ src/base/CMakeLists.txt | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -111,6 +111,8 @@ if (APPLE)
+   target_link_libraries(rexbase PRIVATE "-framework CoreFoundation")
++elseif (ANDROID)
++  target_link_libraries(rexbase PRIVATE dl)
+ elseif (UNIX)
+   target_link_libraries(rexbase PRIVATE pthread rt dl)
+ endif ()
