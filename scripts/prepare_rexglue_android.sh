@@ -5,7 +5,6 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 SDK_URL="https://github.com/rexglue/rexglue-sdk.git"
 SDK_REF="v0.13.1"
 DEST="${1:-$ROOT/.work/rexglue-sdk}"
-PATCH_FILE="$ROOT/patches/rexglue/0001-cmake-android-arm64-platform.patch"
 
 if [[ -e "$DEST" ]]; then
   echo "ERROR: destination already exists: $DEST" >&2
@@ -16,20 +15,7 @@ fi
 mkdir -p "$(dirname -- "$DEST")"
 git clone --depth 1 --shallow-submodules --branch "$SDK_REF" --recurse-submodules "$SDK_URL" "$DEST"
 
-git -C "$DEST" apply --check "$PATCH_FILE"
-git -C "$DEST" apply "$PATCH_FILE"
-
-git -C "$DEST" apply --check "$ROOT/patches/rexglue/0002-bionic-system-libraries.patch"
-git -C "$DEST" apply "$ROOT/patches/rexglue/0002-bionic-system-libraries.patch"
-git -C "$DEST" apply --check "$ROOT/patches/rexglue/0003-android-aarch64-fibers.patch"
-git -C "$DEST" apply "$ROOT/patches/rexglue/0003-android-aarch64-fibers.patch"
-git -C "$DEST" apply --check "$ROOT/patches/rexglue/0004-android-vulkan-surface.patch"
-git -C "$DEST" apply "$ROOT/patches/rexglue/0004-android-vulkan-surface.patch"
-git -C "$DEST" apply --check "$ROOT/patches/rexglue/0005-android-library-path.patch"
-git -C "$DEST" apply "$ROOT/patches/rexglue/0005-android-library-path.patch"
-git -C "$DEST" apply --check "$ROOT/patches/rexglue/0006-sdl-android-backends.patch"
-git -C "$DEST" apply "$ROOT/patches/rexglue/0006-sdl-android-backends.patch"
-
+python3 "$ROOT/scripts/apply_rexglue_android.py" "$DEST"
 grep -q 'set(REX_PLATFORM "android-arm64")' "$DEST/CMakeLists.txt"
 grep -q 'VK_USE_PLATFORM_ANDROID_KHR' "$DEST/src/gpu/xenos/host/vulkan/api.h"
 grep -q 'elseif (ANDROID)' "$DEST/src/base/CMakeLists.txt"
