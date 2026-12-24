@@ -2,7 +2,6 @@
 """Apply the pinned Android adaptations to a clean ReXGlue v0.13.1 checkout."""
 
 from pathlib import Path
-import subprocess
 import sys
 
 if len(sys.argv) != 2:
@@ -10,11 +9,25 @@ if len(sys.argv) != 2:
 
 root = Path(sys.argv[1]).resolve()
 repo = Path(__file__).resolve().parent.parent
-cmake = root / "CMakeLists.txt"
-text = cmake.read_text(encoding="utf-8")
 
-old_platform = "elseif (UNIX AND NOT APPLE)\n"
-new_platform = """elseif (ANDROID)
+
+def replace_once(relative_path: str, old: str, new: str) -> None:
+    path = root / relative_path
+    content = path.read_text(encoding="utf-8")
+    count = content.count(old)
+    if count != 1:
+        raise SystemExit(
+            f"{relative_path}: expected one exact upstream block, found {count}; "
+            "the pinned SDK source may have changed"
+        )
+    path.write_text(content.replace(old, new, 1), encoding="utf-8")
+
+
+# Platform identity: CMake treats Android as UNIX, so it must be tested first.
+replace_once(
+    "CMakeLists.txt",
+    "elseif (UNIX AND NOT APPLE)\n",
+    """elseif (ANDROID)
   if (CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a"
       OR REX_TARGET_PROCESSOR MATCHES "aarch64|ARM64|arm64")
     set(REX_PLATFORM "android-arm64")
@@ -22,28 +35,261 @@ new_platform = """elseif (ANDROID)
     message(FATAL_ERROR "ReXGlue Android builds currently require arm64-v8a (got ${CMAKE_ANDROID_ARCH_ABI})")
   endif ()
 elseif (UNIX AND NOT APPLE)
-"""
-if text.count(old_platform) != 1:
-    raise SystemExit("Expected exactly one top-level UNIX platform branch; SDK source differs from v0.13.1")
-text = text.replace(old_platform, new_platform, 1)
+""",
+)
+replace_once(
+    "CMakeLists.txt",
+    'message(FATAL_ERROR "Unsupported platform. ReXGlue supports Windows, Linux, and macOS only.")',
+    'message(FATAL_ERROR "Unsupported platform. ReXGlue Android port currently targets arm64-v8a; other supported platforms are Windows, Linux, and macOS.")',
+)
 
-old_error = 'message(FATAL_ERROR "Unsupported platform. ReXGlue supports Windows, Linux, and macOS only.")'
-new_error = 'message(FATAL_ERROR "Unsupported platform. ReXGlue Android port currently targets arm64-v8a; other supported platforms are Windows, Linux, and macOS.")'
-if text.count(old_error) != 1:
-    raise SystemExit("Expected the upstream unsupported-platform diagnostic exactly once")
-text = text.replace(old_error, new_error, 1)
-cmake.write_text(text, encoding="utf-8")
+# Bionic provides pthread and realtime APIs from libc; only libdl is separate.
+replace_once(
+    "src/base/CMakeLists.txt",
+    """if (APPLE)
+  target_link_libraries(rexbase PRIVATE pthread)
+elseif (UNIX)
+  target_link_libraries(rexbase PRIVATE pthread rt dl)
+endif ()""",
+    """if (APPLE)
+  target_link_libraries(rexbase PRIVATE pthread)
+elseif (ANDROID)
+  target_link_libraries(rexbase PRIVATE dl)
+elseif (UNIX)
+  target_link_libraries(rexbase PRIVATE pthread rt dl)
+endif ()""",
+)
 
-for patch_name in (
-    "0002-bionic-system-libraries.patch",
-    "0003-android-aarch64-fibers.patch",
-    "0004-android-vulkan-surface.patch",
-    "0005-android-library-path.patch",
-    "0006-sdl-android-backends.patch",
-):
-    patch = repo / "patches" / "rexglue" / patch_name
-    subprocess.run(["git", "-C", str(root), "apply", "--check", str(patch)], check=True)
-    subprocess.run(["git", "-C", str(root), "apply", str(patch)], check=True)
+# Bionic has no ucontext API. Give Android its own AArch64 callee-saved stack switch.
+replace_once(
+    "include/rex/platform/thread.h",
+    """#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+#if REX_PLATFORM_MAC && !defined(_XOPEN_SOURCE)
+#define _XOPEN_SOURCE 700
+#endif
+#include <ucontext.h>
+#include <cstdint>
+#include <vector>
+#endif""",
+    """#if REX_PLATFORM_ANDROID
+#include <cstdint>
+#include <vector>
+#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+#if REX_PLATFORM_MAC && !defined(_XOPEN_SOURCE)
+#define _XOPEN_SOURCE 700
+#endif
+#include <ucontext.h>
+#include <cstdint>
+#include <vector>
+#endif""",
+)
+replace_once(
+    "include/rex/platform/thread.h",
+    """#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+  ucontext_t context_{};
+  std::vector<u8> stack_;
+  void (*entry_)(void*) = nullptr;
+  void* arg_ = nullptr;
+  bool is_thread_fiber_ = false;
+
+  static void Trampoline();""",
+    """#elif REX_PLATFORM_ANDROID
+  void* sp_ = nullptr;
+  std::vector<u8> stack_;
+  void (*entry_)(void*) = nullptr;
+  void* arg_ = nullptr;
+  bool is_thread_fiber_ = false;
+  static void Trampoline();
+#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+  ucontext_t context_{};
+  std::vector<u8> stack_;
+  void (*entry_)(void*) = nullptr;
+  void* arg_ = nullptr;
+  bool is_thread_fiber_ = false;
+
+  static void Trampoline();""",
+)
+replace_once(
+    "src/base/CMakeLists.txt",
+    """            exception_handler_posix.cpp
+            fiber_posix.cpp
+            instance_lock_posix.cpp""",
+    """            exception_handler_posix.cpp
+            instance_lock_posix.cpp""",
+)
+replace_once(
+    "src/base/CMakeLists.txt",
+    """            utf8_posix.cpp
+  )
+  if (APPLE)""",
+    """            utf8_posix.cpp
+  )
+  if (ANDROID)
+    target_sources(rexbase PRIVATE fiber_android.cpp)
+  else ()
+    target_sources(rexbase PRIVATE fiber_posix.cpp)
+  endif ()
+  if (APPLE)""",
+)
+replace_once(
+    "src/base/CMakeLists.txt",
+    "exception_handler_posix.cpp fiber_posix.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON",
+    "exception_handler_posix.cpp fiber_posix.cpp fiber_android.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON",
+)
+replace_once(
+    "src/base/fiber_posix.cpp",
+    "#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC",
+    "#if (REX_PLATFORM_LINUX || REX_PLATFORM_MAC) && !REX_PLATFORM_ANDROID",
+)
+threading = root / "src/base/threading_posix.cpp"
+threading_text = threading.read_text(encoding="utf-8")
+linux_guards = "#if REX_PLATFORM_LINUX\n"
+if threading_text.count(linux_guards) != 2:
+    raise SystemExit("threading_posix.cpp: expected two Linux robust-mutex guards")
+threading.write_text(
+    threading_text.replace(linux_guards, "#if REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID\n"),
+    encoding="utf-8",
+)
+
+# Install the Android-only fiber implementation carried in the reviewed patch.
+fiber_patch = (repo / "patches/rexglue/0003-android-aarch64-fibers.patch").read_text(
+    encoding="utf-8"
+)
+fiber_marker = "+++ b/src/base/fiber_android.cpp\n"
+marker_at = fiber_patch.find(fiber_marker)
+hunk_marker = "@@ -0,0 +1,142 @@\n"
+hunk_at = fiber_patch.find(hunk_marker, marker_at)
+if marker_at < 0 or hunk_at < 0:
+    raise SystemExit("Could not extract the Android fiber implementation from patch 0003")
+fiber_lines = []
+for line in fiber_patch[hunk_at + len(hunk_marker):].splitlines():
+    if not line.startswith("+"):
+        break
+    fiber_lines.append(line[1:])
+fiber_source = "\n".join(fiber_lines) + "\n"
+fiber_source = fiber_source.replace(
+    " * @license     BSD 3-Clause License",
+    " * @copyright   Based on the BSD-licensed Android fiber adaptation in FableDroid.\n"
+    " *              Original Xenia fiber work copyright Ben Vanik (2021).\n"
+    " * @license     BSD 3-Clause License",
+    1,
+)
+fiber_destination = root / "src/base/fiber_android.cpp"
+if fiber_destination.exists():
+    raise SystemExit("src/base/fiber_android.cpp already exists; refusing to overwrite")
+fiber_destination.write_text(fiber_source, encoding="utf-8")
+
+# Carry SDL's Android ANativeWindow into the Xenos Vulkan presenter.
+replace_once(
+    "include/rex/platform/native_window.h",
+    "    kX11,     /**< window is an X11 Window id stored as an integer and display a Display pointer. */\n",
+    "    kX11,     /**< window is an X11 Window id stored as an integer and display a Display pointer. */\n"
+    "    kAndroid, /**< window is an ANativeWindow pointer. */\n",
+)
+replace_once(
+    "src/gpu/xenos/host/surface.h",
+    "    kCAMetalLayer, /**< Presented via MoltenVK with VK_EXT_metal_surface. */\n",
+    "    kCAMetalLayer, /**< Presented via MoltenVK with VK_EXT_metal_surface. */\n"
+    "    kAndroidNativeWindow,\n",
+)
+replace_once(
+    "src/gpu/xenos/host/surface.h",
+    "    kTypeFlagCAMetalLayer = static_cast<TypeFlags>(1) << kTypeIndexCAMetalLayer,\n",
+    "    kTypeFlagCAMetalLayer = static_cast<TypeFlags>(1) << kTypeIndexCAMetalLayer,\n"
+    "    kTypeFlagAndroidNativeWindow = static_cast<TypeFlags>(1) << kTypeIndexAndroidNativeWindow,\n",
+)
+replace_once(
+    "src/gpu/xenos/host/surface.cpp",
+    """    case NativeWindow::Type::kCocoa:
+      return kTypeIndexCAMetalLayer;
+    default:""",
+    """    case NativeWindow::Type::kCocoa:
+      return kTypeIndexCAMetalLayer;
+    case NativeWindow::Type::kAndroid:
+      return kTypeIndexAndroidNativeWindow;
+    default:""",
+)
+
+presenter_path = root / "src/gpu/xenos/host/vulkan/vulkan_presenter.cpp"
+presenter_text = presenter_path.read_text(encoding="utf-8")
+type_fn = "gpu::Surface::TypeFlags VulkanPresenter::GetSurfaceTypesSupportedByInstance("
+type_start = presenter_text.index(type_fn)
+type_end = presenter_text.index("  return type_flags;", type_start)
+type_block = presenter_text[type_start:type_end]
+type_old = "#endif\n#if REX_PLATFORM_WIN32"
+if type_block.count(type_old) != 1:
+    raise SystemExit("vulkan_presenter.cpp: cannot locate Android surface extension insertion point")
+type_block = type_block.replace(
+    type_old,
+    """#endif
+#if REX_PLATFORM_ANDROID
+  if (instance_extensions.ext_KHR_android_surface) {
+    type_flags |= gpu::Surface::kTypeFlagAndroidNativeWindow;
+  }
+#endif
+#if REX_PLATFORM_WIN32""",
+    1,
+)
+presenter_text = presenter_text[:type_start] + type_block + presenter_text[type_end:]
+
+switch_start = presenter_text.index("switch (surface_type)")
+switch_old = "#endif\n#if REX_PLATFORM_WIN32\n      case gpu::Surface::kTypeIndexWin32HWND"
+switch_new = """#endif
+#if REX_PLATFORM_ANDROID
+      case gpu::Surface::kTypeIndexAndroidNativeWindow: {
+        auto& android_surface = static_cast<const gpu::NativeSurface&>(new_surface);
+        VkAndroidSurfaceCreateInfoKHR surface_create_info{};
+        surface_create_info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
+        surface_create_info.window = static_cast<ANativeWindow*>(android_surface.GetHWND());
+        vulkan_surface_create_result = ifn.vkCreateAndroidSurfaceKHR(
+            instance, &surface_create_info, nullptr, &paint_context_.vulkan_surface);
+      } break;
+#endif
+#if REX_PLATFORM_WIN32
+      case gpu::Surface::kTypeIndexWin32HWND"""
+switch_tail = presenter_text[switch_start:]
+if switch_tail.count(switch_old) != 1:
+    raise SystemExit("vulkan_presenter.cpp: cannot locate Android surface creation insertion point")
+presenter_text = presenter_text[:switch_start] + switch_tail.replace(switch_old, switch_new, 1)
+presenter_path.write_text(presenter_text, encoding="utf-8")
+
+replace_once(
+    "src/ui/sdl3/sdl3_ui_driver.cpp",
+    "  const SDL_PropertiesID props = SDL_GetWindowProperties(s.window);\n",
+    """  const SDL_PropertiesID props = SDL_GetWindowProperties(s.window);
+  if (void* native_window =
+          SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr)) {
+    result.type = NativeWindow::Type::kAndroid;
+    result.window = native_window;
+    return result;
+  }
+""",
+)
+
+# Android's process executable is app_process64; resolve the native library instead.
+replace_once(
+    "src/base/platform/file_posix.cpp",
+    """#else
+  std::error_code ec;
+  std::filesystem::path path = std::filesystem::read_symlink("/proc/self/exe", ec);""",
+    """#elif defined(__ANDROID__)
+  Dl_info info{};
+  if (dladdr(reinterpret_cast<const void*>(&GetExecutablePath), &info) != 0 &&
+      info.dli_fname != nullptr) {
+    return std::filesystem::path(info.dli_fname);
+  }
+  return {};
+#else
+  std::error_code ec;
+  std::filesystem::path path = std::filesystem::read_symlink("/proc/self/exe", ec);""",
+)
+
+# Do not ask the Android NDK for desktop Linux window and audio development packages.
+replace_once(
+    "thirdparty/CMakeLists.txt",
+    "if (UNIX AND NOT APPLE)\n  set(SDL_X11 ON)",
+    "if (UNIX AND NOT APPLE AND NOT ANDROID)\n  set(SDL_X11 ON)",
+)
 
 checks = {
     root / "CMakeLists.txt": 'set(REX_PLATFORM "android-arm64")',
