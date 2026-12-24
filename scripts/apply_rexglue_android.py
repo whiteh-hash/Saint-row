@@ -284,6 +284,30 @@ replace_once(
   std::filesystem::path path = std::filesystem::read_symlink("/proc/self/exe", ec);""",
 )
 
+# The GPU module also pulls X11/Wayland development packages on non-Apple
+# platforms; Android uses SDL's native Android window and Vulkan surface instead.
+replace_once(
+    "src/gpu/CMakeLists.txt",
+    """if (NOT WIN32 AND NOT APPLE)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(X11_XCB REQUIRED x11-xcb)
+  pkg_check_modules(WAYLAND REQUIRED wayland-client)
+  target_include_directories(
+    rexgpu ${REX_GPU_SCOPE} ${X11_XCB_INCLUDE_DIRS} ${WAYLAND_INCLUDE_DIRS}
+  )
+  target_link_libraries(rexgpu ${REX_GPU_SCOPE} ${X11_XCB_LIBRARIES} ${WAYLAND_LIBRARIES})
+endif ()""",
+    """if (NOT WIN32 AND NOT APPLE AND NOT ANDROID)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(X11_XCB REQUIRED x11-xcb)
+  pkg_check_modules(WAYLAND REQUIRED wayland-client)
+  target_include_directories(
+    rexgpu ${REX_GPU_SCOPE} ${X11_XCB_INCLUDE_DIRS} ${WAYLAND_INCLUDE_DIRS}
+  )
+  target_link_libraries(rexgpu ${REX_GPU_SCOPE} ${X11_XCB_LIBRARIES} ${WAYLAND_LIBRARIES})
+endif ()""",
+)
+
 # Do not ask the Android NDK for desktop Linux window and audio development packages.
 replace_once(
     "thirdparty/CMakeLists.txt",
@@ -299,6 +323,7 @@ checks = {
     root / "src/gpu/xenos/host/vulkan/vulkan_presenter.cpp": "vkCreateAndroidSurfaceKHR",
     root / "src/ui/sdl3/sdl3_ui_driver.cpp": "SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER",
     root / "src/base/platform/file_posix.cpp": "defined(__ANDROID__)",
+    root / "src/gpu/CMakeLists.txt": "NOT WIN32 AND NOT APPLE AND NOT ANDROID",
     root / "thirdparty/CMakeLists.txt": "UNIX AND NOT APPLE AND NOT ANDROID",
 }
 for path, needle in checks.items():
