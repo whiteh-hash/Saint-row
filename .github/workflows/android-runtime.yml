@@ -1,4 +1,5 @@
 name: Android ARM64 runtime build
+# Rebuild after Android compatibility changes in the pinned ReXGlue preparation script.
 
 on:
   push:
