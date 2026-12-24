@@ -19,6 +19,9 @@ git clone --depth 1 --branch "$SDK_REF" --recurse-submodules "$SDK_URL" "$DEST"
 git -C "$DEST" apply --check "$PATCH_FILE"
 git -C "$DEST" apply "$PATCH_FILE"
 
+git -C "$DEST" apply --check "$ROOT/patches/rexglue/0002-bionic-system-libraries.patch"
+git -C "$DEST" apply "$ROOT/patches/rexglue/0002-bionic-system-libraries.patch"
+
 grep -q 'set(REX_PLATFORM "android-arm64")' "$DEST/CMakeLists.txt"
 grep -q 'VK_USE_PLATFORM_ANDROID_KHR' "$DEST/src/gpu/xenos/host/vulkan/api.h"
 
