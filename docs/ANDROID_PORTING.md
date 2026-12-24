@@ -12,6 +12,7 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 - ReXGlue 0.13.1 already has Android-specific platform flags, Android Vulkan surface declarations (`VK_KHR_android_surface`), Android Vulkan loader name (`libvulkan.so`) and Android shared-memory/threading code.
 - **Important blocker identified in source:** ReXGlue 0.13.1's top-level CMake platform detection still rejects Android and reports that only Windows, Linux and macOS are supported. Android support in individual source files is therefore not proof that the SDK currently builds as an Android target.
 - The iOS host requires replacement/adaptation of its UIKit lifecycle, input overlay, audio driver, storage paths and packaging. The game-specific PowerPC manifest and game fixes are separate from that host layer.
+- The upstream SaintsRow3iOS repository does not show a published release, and its project-specific reuse terms need review before any of its host code is copied. ReXGlue itself identifies its SDK under BSD-3-Clause.
 
 ## Porting route
 
@@ -28,6 +29,8 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 **Gate A — Android runtime compiles for arm64-v8a and creates a Vulkan surface.**
 
 This gate does not claim the game boots. It isolates the platform port before adding proprietary game data or attempting a full game build.
+
+A pinned preparation script and an initial CMake patch are now in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`. They have been committed but have not yet been applied to a full SDK checkout or build-tested.
 
 ## Known unknowns
 
