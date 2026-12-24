@@ -47,6 +47,11 @@ replace_once(
 # crash reporting on Android, but omit this optional native stack walk there.
 replace_once(
     "src/base/crash_posix.cpp",
+    "constexpr int kBacktraceFrames = 32;",
+    "#if !REX_PLATFORM_ANDROID\\nconstexpr int kBacktraceFrames = 32;\\n#endif",
+)
+replace_once(
+    "src/base/crash_posix.cpp",
     "#include <execinfo.h>\n",
     "#if !REX_PLATFORM_ANDROID\n#include <execinfo.h>\n#endif\n",
 )
