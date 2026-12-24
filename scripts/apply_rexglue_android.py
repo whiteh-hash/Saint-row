@@ -435,5 +435,9 @@ checks = {
 for path, needle in checks.items():
     if needle not in path.read_text(encoding="utf-8"):
         raise SystemExit(f"Android patch verification failed: {path.relative_to(root)} lacks {needle!r}")
-\nfor relative_path in ("src/base/memory_posix.cpp", "src/base/threading_posix.cpp"):\n    if "GetAndroidAPILevel" in (root / relative_path).read_text(encoding="utf-8"):\n        raise SystemExit(f"Android patch verification failed: unresolved GetAndroidAPILevel remains in {relative_path}")\n
+
+for relative_path in ("src/base/memory_posix.cpp", "src/base/threading_posix.cpp"):
+    if "GetAndroidAPILevel" in (root / relative_path).read_text(encoding="utf-8"):
+        raise SystemExit(f"Android patch verification failed: unresolved GetAndroidAPILevel remains in {relative_path}")
+
 print("Applied and verified the six Android ARM64 adaptations on ReXGlue.")
