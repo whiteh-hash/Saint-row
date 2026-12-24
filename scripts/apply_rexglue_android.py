@@ -159,6 +159,12 @@ replace_once(
 
 # Bionic provides pthread and realtime APIs from libc; only libdl is separate.
 replace_once(
+    "src/base/threading_posix.cpp",
+    "#include <rex/main_android.h>\\n",
+    "",
+)
+
+replace_once(
     "src/base/CMakeLists.txt",
     """if (APPLE)
   target_link_libraries(rexbase PRIVATE pthread)
