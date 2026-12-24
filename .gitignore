@@ -1,0 +1,36 @@
+# Private game inputs and generated content
+/local/
+/input/
+/extracted/
+/generated/
+/shader-store/
+/shader-recordings/
+/*.iso
+/*.xex
+/*.xexp
+/*.stfs
+/*.con
+/*.live
+*.xsh
+*.xpso
+
+# Build outputs
+/build/
+/out/
+/.gradle/
+/.cxx/
+/.externalNativeBuild/
+*.apk
+*.aab
+*.so
+*.dylib
+*.o
+*.a
+*.class
+*.log
+
+# Local signing material
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
