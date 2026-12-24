@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+SDK_URL="https://github.com/rexglue/rexglue-sdk.git"
+SDK_REF="v0.13.1"
+DEST="${1:-$ROOT/.work/rexglue-sdk}"
+PATCH_FILE="$ROOT/patches/rexglue/0001-cmake-android-arm64-platform.patch"
+
+if [[ -e "$DEST" ]]; then
+  echo "ERROR: destination already exists: $DEST" >&2
+  echo "Remove it explicitly or pass a new destination path." >&2
+  exit 2
+fi
+
+mkdir -p "$(dirname -- "$DEST")"
+git clone --depth 1 --branch "$SDK_REF" --recurse-submodules "$SDK_URL" "$DEST"
+
+git -C "$DEST" apply --check "$PATCH_FILE"
+git -C "$DEST" apply "$PATCH_FILE"
+
+grep -q 'set(REX_PLATFORM "android-arm64")' "$DEST/CMakeLists.txt"
+grep -q 'VK_USE_PLATFORM_ANDROID_KHR' "$DEST/src/gpu/xenos/host/vulkan/api.h"
+
+echo "Prepared ReXGlue $SDK_REF for the initial Android arm64 CMake target."
+echo "Source: $DEST"
+echo "Note: this only applies the platform-identification patch; it does not prove the full SDK builds for Android."
