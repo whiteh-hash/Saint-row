@@ -124,50 +124,22 @@ replace_once(
   }
 }""",
 )
-# Create a dedicated Android backend from the pinned POSIX implementation.
-# The original POSIX source remains unchanged.
-posix_threading = root / "src/base/threading_posix.cpp"
+# Install the maintained Android implementation as a separate translation unit.
+android_source = repo / "patches/rexglue/threading_android.cpp"
 android_threading = root / "src/base/threading_android.cpp"
 if android_threading.exists():
     raise SystemExit("src/base/threading_android.cpp already exists; refusing to overwrite")
-shutil.copyfile(posix_threading, android_threading)
+if not android_source.is_file():
+    raise SystemExit("Missing maintained source: patches/rexglue/threading_android.cpp")
+shutil.copyfile(android_source, android_threading)
 android_text = android_threading.read_text(encoding="utf-8")
-android_text = android_text.replace("base/threading_posix.cpp", "base/threading_android.cpp", 1)
-android_text = android_text.replace(
-    'static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC, "This file is POSIX-only");',
-    'static_assert(REX_PLATFORM_ANDROID, "This file is Android-only");',
-    1,
-)
-if android_text.count("#include <rex/main_android.h>") != 1:
-    raise SystemExit("threading_android.cpp: expected Android helper include exactly once")
-android_text = android_text.replace("#include <rex/main_android.h>\n", "", 1)
-old_init = """void AndroidInitialize() {
-  if (rex::GetAndroidAPILevel() >= 26) {
-    g_android_libc = dlopen("libc.so", RTLD_NOW);
-    REX_ASSERT(g_android_libc != nullptr);
-    if (g_android_libc) {
-      g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
-          dlsym(g_android_libc, "pthread_getname_np"));
-      REX_ASSERT(g_android_pthread_getname_np != nullptr);
-    }
-  }
-}"""
-new_init = """void AndroidInitialize() {
-  g_android_libc = dlopen("libc.so", RTLD_NOW);
-  REX_ASSERT(g_android_libc != nullptr);
-  if (g_android_libc) {
-    g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
-        dlsym(g_android_libc, "pthread_getname_np"));
-  }
-}"""
-if android_text.count(old_init) != 1:
-    raise SystemExit("threading_android.cpp: expected one AndroidInitialize block")
-android_text = android_text.replace(old_init, new_init, 1)
-linux_guards = "#if REX_PLATFORM_LINUX\n"
-if android_text.count(linux_guards) != 2:
-    raise SystemExit("threading_android.cpp: expected two Linux robust-mutex guards")
-android_text = android_text.replace(linux_guards, "#if REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID\n")
-android_threading.write_text(android_text, encoding="utf-8")
+if 'static_assert(REX_PLATFORM_ANDROID, "This file is Android-only");' not in android_text:
+    raise SystemExit("threading_android.cpp is missing its Android-only platform assertion")
+if "GetAndroidAPILevel" in android_text or "#include <rex/main_android.h>" in android_text:
+    raise SystemExit("threading_android.cpp still depends on the unavailable Android API helper")
+if android_text.count("g_android_pthread_getname_np") < 3:
+    raise SystemExit("threading_android.cpp is missing the Android pthread-name fallback")
+
 
 replace_once(
     "src/base/CMakeLists.txt",
