@@ -44,18 +44,7 @@ jobs:
           git clone --depth 1 --shallow-submodules --branch v0.13.1 --recurse-submodules \
             https://github.com/rexglue/rexglue-sdk.git .work/rexglue-sdk
           git -C .work/rexglue-sdk submodule status --recursive
-          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0001-cmake-android-arm64-platform.patch"
-          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0001-cmake-android-arm64-platform.patch"
-          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0002-bionic-system-libraries.patch"
-          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0002-bionic-system-libraries.patch"
-          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0003-android-aarch64-fibers.patch"
-          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0003-android-aarch64-fibers.patch"
-          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0004-android-vulkan-surface.patch"
-          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0004-android-vulkan-surface.patch"
-          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0005-android-library-path.patch"
-          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0005-android-library-path.patch"
-          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0006-sdl-android-backends.patch"
-          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0006-sdl-android-backends.patch"
+          python3 scripts/apply_rexglue_android.py .work/rexglue-sdk
 
       - name: Configure Android runtime
         run: |
