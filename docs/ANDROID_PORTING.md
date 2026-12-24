@@ -35,7 +35,7 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 
 This gate does not claim the game boots. It isolates the platform port before adding proprietary game data or attempting a full game build.
 
-A pinned preparation script and six focused patches are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`: Android target detection, Bionic library linkage, AArch64 fibers, and the SDL-to-Vulkan Android surface bridge. A GitHub Actions workflow at `.github/workflows/android-runtime.yml` is configured to build the full SDK for `arm64-v8a` with API 28 and the shared C++ runtime. The workflow is configured to compile the complete SDK for `arm64-v8a`; the current run is pending. The patches remain unverified until the build completes and its logs are inspected.
+A pinned preparation script and six focused patches are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`: Android target detection, Bionic library linkage, AArch64 fibers, SDL-to-Vulkan surface creation, native library path resolution, and SDL backend selection. The GitHub Actions workflow builds the SDK for `arm64-v8a` with API 28 and shared libc++; its current run is preparing the pinned source and submodules. The patches remain unverified until the build completes and its logs are inspected.
 
 ## Known unknowns
 
