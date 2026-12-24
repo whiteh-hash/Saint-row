@@ -10,7 +10,9 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 - Its host is not a complete Android-ready app. It contains an iOS UIKit/Objective-C++ shell, iOS-specific audio, touch UI and build configuration.
 - The iOS project can select the ReXGlue Xenos Vulkan renderer as an alternative to its Metal renderer. Its documented build links `rexgpu-xenos-vulkan`; MoltenVK supplies Vulkan on iOS.
 - ReXGlue 0.13.1 already has Android-specific platform flags, Android Vulkan surface declarations (`VK_KHR_android_surface`), Android Vulkan loader name (`libvulkan.so`) and Android shared-memory/threading code.
-- Android's Bionic libc provides pthread and realtime APIs directly; it has no separate `libpthread` or `librt`. ReXGlue's POSIX base target linked those Linux libraries unconditionally, so a second patch adds an Android-specific link branch that keeps `libdl` only.
+- Android's Bionic libc provides pthread and realtime APIs directly; it has no separate `libpthread` or `librt`. ReXGlue's POSIX base target linked those Linux libraries unconditionally, so a patch adds an Android-specific link branch that keeps `libdl` only.
+- Bionic does not provide the `ucontext` functions used by ReXGlue's POSIX fiber implementation. An Android/AArch64 fiber backend now saves and restores the callee-saved register frame directly; the Linux robust-mutex recovery path is disabled on Android.
+- The SDK already loads and declares `VK_KHR_android_surface`, but the UI/native-window bridge and Vulkan presenter lacked Android surface creation. A patch now carries SDL's `ANativeWindow` pointer through `NativeWindow` and calls `vkCreateAndroidSurfaceKHR`.
 - ReXGlue's base target requires Iconv. Bionic's `iconv_open`, `iconv` and `iconv_close` were introduced in Android API 28, so the initial Android build target is API 28 rather than API 26.
 - **Important blocker identified in source:** ReXGlue 0.13.1's top-level CMake platform detection still rejects Android and reports that only Windows, Linux and macOS are supported. Android support in individual source files is therefore not proof that the SDK currently builds as an Android target.
 - The iOS host requires replacement/adaptation of its UIKit lifecycle, input overlay, audio driver, storage paths and packaging. The game-specific PowerPC manifest and game fixes are separate from that host layer.
@@ -32,7 +34,7 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 
 This gate does not claim the game boots. It isolates the platform port before adding proprietary game data or attempting a full game build.
 
-A pinned preparation script, Android platform patch and Bionic link patch are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`. A GitHub Actions workflow at `.github/workflows/android-runtime.yml` is configured to build the full SDK for `arm64-v8a` with API 28 and the shared C++ runtime. The workflow result has not yet been observed, so these patches remain unverified until that build runs green.
+A pinned preparation script and four focused patches are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`: Android target detection, Bionic library linkage, AArch64 fibers, and the SDL-to-Vulkan Android surface bridge. A GitHub Actions workflow at `.github/workflows/android-runtime.yml` is configured to build the full SDK for `arm64-v8a` with API 28 and the shared C++ runtime. The workflow is configured to compile the complete SDK for `arm64-v8a`; the current run is pending. The patches remain unverified until the build completes and its logs are inspected.
 
 ## Known unknowns
 
