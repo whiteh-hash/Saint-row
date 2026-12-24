@@ -131,6 +131,29 @@ replace_once(
 )
 
 replace_once(
+    "src/base/threading_posix.cpp",
+    """void AndroidInitialize() {
+  if (rex::GetAndroidAPILevel() >= 26) {
+    g_android_libc = dlopen("libc.so", RTLD_NOW);
+    REX_ASSERT(g_android_libc != nullptr);
+    if (g_android_libc) {
+      g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
+          dlsym(g_android_libc, "pthread_getname_np"));
+      REX_ASSERT(g_android_pthread_getname_np != nullptr);
+    }
+  }
+}""",
+    """void AndroidInitialize() {
+  g_android_libc = dlopen("libc.so", RTLD_NOW);
+  REX_ASSERT(g_android_libc != nullptr);
+  if (g_android_libc) {
+    g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
+        dlsym(g_android_libc, "pthread_getname_np"));
+  }
+}""",
+)
+
+replace_once(
     "src/base/CMakeLists.txt",
     """if (APPLE)
   target_link_libraries(rexbase PRIVATE pthread)
