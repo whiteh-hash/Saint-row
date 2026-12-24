@@ -2,6 +2,7 @@
 """Apply the pinned Android adaptations to a clean ReXGlue v0.13.1 checkout."""
 
 from pathlib import Path
+import shutil
 import sys
 
 if len(sys.argv) != 2:
@@ -123,144 +124,8 @@ replace_once(
   }
 }""",
 )
-replace_once(
-    "src/base/threading_posix.cpp",
-    """#include <rex/main_android.h>
-""",
-    "",
-)
-
-replace_once(
-    "src/base/threading_posix.cpp",
-    """void AndroidInitialize() {
-  if (rex::GetAndroidAPILevel() >= 26) {
-    g_android_libc = dlopen("libc.so", RTLD_NOW);
-    REX_ASSERT(g_android_libc != nullptr);
-    if (g_android_libc) {
-      g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
-          dlsym(g_android_libc, "pthread_getname_np"));
-      REX_ASSERT(g_android_pthread_getname_np != nullptr);
-    }
-  }
-}""",
-    """void AndroidInitialize() {
-  g_android_libc = dlopen("libc.so", RTLD_NOW);
-  REX_ASSERT(g_android_libc != nullptr);
-  if (g_android_libc) {
-    g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
-        dlsym(g_android_libc, "pthread_getname_np"));
-  }
-}""",
-)
-
-replace_once(
-    "src/base/CMakeLists.txt",
-    """if (APPLE)
-  target_link_libraries(rexbase PRIVATE pthread)
-elseif (UNIX)
-  target_link_libraries(rexbase PRIVATE pthread rt dl)
-endif ()""",
-    """if (APPLE)
-  target_link_libraries(rexbase PRIVATE pthread)
-elseif (ANDROID)
-  target_link_libraries(rexbase PRIVATE dl)
-elseif (UNIX)
-  target_link_libraries(rexbase PRIVATE pthread rt dl)
-endif ()""",
-)
-
-# Bionic has no ucontext API. Give Android its own AArch64 callee-saved stack switch.
-replace_once(
-    "include/rex/platform/thread.h",
-    """#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
-#if REX_PLATFORM_MAC && !defined(_XOPEN_SOURCE)
-#define _XOPEN_SOURCE 700
-#endif
-#include <ucontext.h>
-#include <cstdint>
-#include <vector>
-#endif""",
-    """#if REX_PLATFORM_ANDROID
-#include <cstdint>
-#include <vector>
-#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
-#if REX_PLATFORM_MAC && !defined(_XOPEN_SOURCE)
-#define _XOPEN_SOURCE 700
-#endif
-#include <ucontext.h>
-#include <cstdint>
-#include <vector>
-#endif""",
-)
-replace_once(
-    "include/rex/platform/thread.h",
-    """#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
-  ucontext_t context_{};
-  std::vector<u8> stack_;
-  void (*entry_)(void*) = nullptr;
-  void* arg_ = nullptr;
-  bool is_thread_fiber_ = false;
-
-  static void Trampoline();""",
-    """#elif REX_PLATFORM_ANDROID
-  void* sp_ = nullptr;
-  std::vector<u8> stack_;
-  void (*entry_)(void*) = nullptr;
-  void* arg_ = nullptr;
-  bool is_thread_fiber_ = false;
-  static void Trampoline();
-#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
-  ucontext_t context_{};
-  std::vector<u8> stack_;
-  void (*entry_)(void*) = nullptr;
-  void* arg_ = nullptr;
-  bool is_thread_fiber_ = false;
-
-  static void Trampoline();""",
-)
-replace_once(
-    "src/base/CMakeLists.txt",
-    """            exception_handler_posix.cpp
-            fiber_posix.cpp
-            instance_lock_posix.cpp""",
-    """            exception_handler_posix.cpp
-            instance_lock_posix.cpp""",
-)
-replace_once(
-    "src/base/CMakeLists.txt",
-    """            utf8_posix.cpp
-  )
-  if (APPLE)""",
-    """            utf8_posix.cpp
-  )
-  if (ANDROID)
-    target_sources(rexbase PRIVATE fiber_android.cpp)
-  else ()
-    target_sources(rexbase PRIVATE fiber_posix.cpp)
-  endif ()
-  if (APPLE)""",
-)
-replace_once(
-    "src/base/CMakeLists.txt",
-    "exception_handler_posix.cpp fiber_posix.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON",
-    "exception_handler_posix.cpp fiber_posix.cpp fiber_android.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON",
-)
-replace_once(
-    "src/base/fiber_posix.cpp",
-    "#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC",
-    "#if (REX_PLATFORM_LINUX || REX_PLATFORM_MAC) && !REX_PLATFORM_ANDROID",
-)
-threading = root / "src/base/threading_posix.cpp"
-threading_text = threading.read_text(encoding="utf-8")
-linux_guards = "#if REX_PLATFORM_LINUX\n"
-if threading_text.count(linux_guards) != 2:
-    raise SystemExit("threading_posix.cpp: expected two Linux robust-mutex guards")
-threading.write_text(
-    threading_text.replace(linux_guards, "#if REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID\n"),
-    encoding="utf-8",
-)
-
-# Install the Android-only fiber implementation carried in the reviewed patch.
+# Create a dedicated Android backend; keep the upstream POSIX file untouched.
+posix_# Install the Android-only fiber implementation carried in the reviewed patch.
 fiber_patch = (repo / "patches/rexglue/0003-android-aarch64-fibers.patch").read_text(
     encoding="utf-8"
 )
@@ -428,14 +293,14 @@ checks = {
     root / "CMakeLists.txt": 'set(REX_PLATFORM "android-arm64")',
     root / "src/base/CMakeLists.txt": "fiber_android.cpp",
     root / "src/base/crash_posix.cpp": "#if !REX_PLATFORM_ANDROID",
-    root / "src/base/threading_posix.cpp": "REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID",
+    root / "src/base/threading_android.cpp": "REX_PLATFORM_ANDROID",
     root / "src/gpu/xenos/host/surface.h": "kAndroidNativeWindow",
     root / "src/gpu/xenos/host/vulkan/vulkan_presenter.cpp": "vkCreateAndroidSurfaceKHR",
     root / "src/ui/sdl3/sdl3_ui_driver.cpp": "SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER",
     root / "src/base/platform/file_posix.cpp": "defined(__ANDROID__)",
     root / "src/base/memory_posix.cpp": "android_ASharedMemory_create_",
     root / "src/base/memory_posix.cpp": "#if !REX_PLATFORM_ANDROID",
-    root / "src/base/threading_posix.cpp": "g_android_pthread_getname_np",
+    root / "src/base/threading_android.cpp": "g_android_pthread_getname_np",
     root / "src/gpu/CMakeLists.txt": "NOT WIN32 AND NOT APPLE AND NOT ANDROID",
     root / "thirdparty/CMakeLists.txt": "UNIX AND NOT APPLE AND NOT ANDROID",
 }
@@ -443,8 +308,12 @@ for path, needle in checks.items():
     if needle not in path.read_text(encoding="utf-8"):
         raise SystemExit(f"Android patch verification failed: {path.relative_to(root)} lacks {needle!r}")
 
-for relative_path in ("src/base/memory_posix.cpp", "src/base/threading_posix.cpp"):
+for relative_path in ("src/base/memory_posix.cpp", "src/base/threading_android.cpp"):
     if "GetAndroidAPILevel" in (root / relative_path).read_text(encoding="utf-8"):
         raise SystemExit(f"Android patch verification failed: unresolved GetAndroidAPILevel remains in {relative_path}")
 
-print("Applied and verified the six Android ARM64 adaptations on ReXGlue.")
+if "GetAndroidAPILevel" in (root / "src/base/threading_posix.cpp").read_text(encoding="utf-8"):
+    raise SystemExit("Upstream POSIX threading backend must remain untouched")
+if not (root / "src/base/threading_android.cpp").is_file():
+    raise SystemExit("Android threading backend was not created")
+print("Applied and verified the Android ARM64 adaptations, including independent threading.")
