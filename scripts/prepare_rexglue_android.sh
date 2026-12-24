@@ -27,6 +27,8 @@ git -C "$DEST" apply --check "$ROOT/patches/rexglue/0004-android-vulkan-surface.
 git -C "$DEST" apply "$ROOT/patches/rexglue/0004-android-vulkan-surface.patch"
 git -C "$DEST" apply --check "$ROOT/patches/rexglue/0005-android-library-path.patch"
 git -C "$DEST" apply "$ROOT/patches/rexglue/0005-android-library-path.patch"
+git -C "$DEST" apply --check "$ROOT/patches/rexglue/0006-sdl-android-backends.patch"
+git -C "$DEST" apply "$ROOT/patches/rexglue/0006-sdl-android-backends.patch"
 
 grep -q 'set(REX_PLATFORM "android-arm64")' "$DEST/CMakeLists.txt"
 grep -q 'VK_USE_PLATFORM_ANDROID_KHR' "$DEST/src/gpu/xenos/host/vulkan/api.h"
@@ -37,6 +39,7 @@ grep -q 'kAndroidNativeWindow' "$DEST/src/gpu/xenos/host/surface.h"
 grep -q 'vkCreateAndroidSurfaceKHR' "$DEST/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp"
 grep -q 'SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER' "$DEST/src/ui/sdl3/sdl3_ui_driver.cpp"
 grep -q 'defined(__ANDROID__)' "$DEST/src/base/platform/file_posix.cpp"
+grep -q 'UNIX AND NOT APPLE AND NOT ANDROID' "$DEST/thirdparty/CMakeLists.txt"
 
 echo "Prepared ReXGlue $SDK_REF for the initial Android arm64 CMake target."
 echo "Source: $DEST"
