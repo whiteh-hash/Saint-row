@@ -37,3 +37,5 @@ The iOS project is useful as an architectural reference, but it has no root LICE
 ## Host gate
 
 After the Android SDK build is green, create the SDL3 Android activity and a host smoke test that opens a Vulkan surface, enumerates SDL input/audio providers, and shuts down cleanly without game data. Only after that gate should the private title image and generated game code be integrated.
+
+Status: the SDL3 activity (`SmokeActivity`) and the smoke test (`app/src/main/jni/smoke.cpp`) live in `host/android`; the debug APK builds locally and in CI, and the on-device run (`adb logcat -s SR3SMOKE SDL`) is the remaining step. See docs/FREE_ROAM_PACKAGING.md for the build commands and the size budget.

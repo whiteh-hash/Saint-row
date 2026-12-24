@@ -1,0 +1,36 @@
+{
+  "description": "Free-roam package classification for the Saints Row: The Third Android port. Rules match the lower-cased relative path; the FIRST match wins, so put the most specific patterns first. 'exclude_patterns' drops a package from the staged set (missions and story content). 'keep_patterns' pins free-roam-critical packages. Anything unmatched lands in 'review' and is NEVER dropped automatically - package registration provides world assets and runtime state (docs/ANDROID_HOST.md). These patterns are starting points; verify every bucket against your own game revision before booting.",
+  "exclude_patterns": [
+    "mission",
+    "story",
+    "campaign",
+    "cutscene",
+    "screamer",
+    "tutorial",
+    "intro_",
+    "_outro",
+    "outro_",
+    "coop",
+    "co-op"
+  ],
+  "keep_patterns": [
+    "world",
+    "structure",
+    "common",
+    "global",
+    "stream",
+    "district",
+    "city",
+    "terrain",
+    "music",
+    "radio",
+    "sound",
+    "audio",
+    "locale",
+    "language",
+    "font",
+    "shader",
+    "ui_",
+    "menu"
+  ]
+}

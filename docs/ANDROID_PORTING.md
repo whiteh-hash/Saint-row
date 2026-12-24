@@ -45,7 +45,9 @@ A pinned preparation script and six focused patches are in `scripts/prepare_rexg
 - Bionic declares `renameat2` only from API 30, so Android uses the portable no-replace move fallback.
 - The `Surface` `TypeIndex`/`TypeFlags` extension now adds `kTypeIndexAndroidNativeWindow`/`kTypeFlagAndroidNativeWindow` without renaming upstream `kTypeIndexCAMetalLayer` (the previous edit broke the `kTypeFlagCAMetalLayer` initializer).
 
-The Vulkan-surface half of the gate still needs the SDL3 Android activity and a host smoke test on real hardware; the symbol and extension code paths are present in the built provider.
+The Vulkan-surface half of the gate still needs the SDL3 Android activity and a host smoke test on real hardware; the symbol and extension code paths are present in the built provider. The SDL3 activity and smoke test now exist in `host/android` and build a debug APK in CI (`sr3-freeroam-smoke-apk` artifact) — running it on the target phone with `adb logcat -s SR3SMOKE SDL` completes that half of the gate.
+
+Free-roam staging and weight reduction: `scripts/build_freeroam_manifest.py` + `scripts/freeroam_rules.json` classify a privately staged packages directory into excluded (missions/story), keep, and review buckets and measure the staging weight; see docs/FREE_ROAM_PACKAGING.md for the policy and the verification checklist.
 
 ## Known unknowns
 
