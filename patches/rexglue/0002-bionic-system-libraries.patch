@@ -13,7 +13,7 @@ diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
 index 0000000..0000000 100644
 --- a/src/base/CMakeLists.txt
 +++ b/src/base/CMakeLists.txt
-@@ -167,4 +167,6 @@
+@@ -167,5 +167,7 @@
  if (APPLE)
    target_link_libraries(rexbase PRIVATE pthread)
 +elseif (ANDROID)
