@@ -14,6 +14,7 @@
 #include <rex/platform/exception_handler.h>
 #include <rex/platform/thread.h>
 #include <rex/platform/sync.h>
+#include <rex/string/text.h>
 
 static_assert(REX_PLATFORM_ANDROID, "This file is Android-only");
 
@@ -1136,8 +1137,8 @@ class PosixCondition<Thread> : public PosixConditionBase {
           REX_ASSERT_ALWAYS();
         }
       } else {
-        std::lock_guard<std::mutex> lock(android_pre_api_26_name_mutex_);
-        rex::copy_truncating(result.data(), android_pre_api_26_name_, result.size());
+        std::lock_guard<std::mutex> name_lock(android_pre_api_26_name_mutex_);
+        rex::string::CopyTruncating(result.data(), android_pre_api_26_name_, result.size());
       }
 #else
       if (pthread_getname_np(thread_, result.data(), result.size() - 1) != 0) {
@@ -1171,8 +1172,8 @@ class PosixCondition<Thread> : public PosixConditionBase {
     if (g_android_pthread_getname_np) {
       return;
     }
-    std::lock_guard<std::mutex> lock(android_pre_api_26_name_mutex_);
-    rex::copy_truncating(android_pre_api_26_name_, name, rex::CountOf(android_pre_api_26_name_));
+    std::lock_guard<std::mutex> name_lock(android_pre_api_26_name_mutex_);
+    rex::string::CopyTruncating(android_pre_api_26_name_, name, rex::CountOf(android_pre_api_26_name_));
   }
 #endif
 
@@ -2181,8 +2182,8 @@ void SetCurrentThreadName(const std::string_view name) {
   pthread_setname_np(pthread_self(), std::string(name).c_str());
 #endif
 #if REX_PLATFORM_ANDROID
-  if (!g_android_pthread_getname_np && current_thread) {
-    current_thread->GetCondition().SetAndroidPreAPI26Name(name);
+  if (!g_android_pthread_getname_np && g_current_thread) {
+    g_current_thread->GetCondition().SetAndroidPreAPI26Name(name);
   }
 #endif
 }

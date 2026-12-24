@@ -124,6 +124,54 @@ replace_once(
   }
 }""",
 )
+# On Android the shared-memory creation path ignores the POSIX access bits and
+# the close path ignores the mapping name; mark both to satisfy -Werror.
+replace_once(
+    "src/base/memory_posix.cpp",
+    """FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, size_t length,
+                                          PageAccess access, [[maybe_unused]] bool commit) {""",
+    """FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, size_t length,
+                                          [[maybe_unused]] PageAccess access,
+                                          [[maybe_unused]] bool commit) {""",
+)
+replace_once(
+    "src/base/memory_posix.cpp",
+    "void CloseFileMappingHandle(FileMappingHandle handle, const std::filesystem::path& path) {",
+    "void CloseFileMappingHandle(FileMappingHandle handle,\n                            [[maybe_unused]] const std::filesystem::path& path) {",
+)
+
+# core_settings.h and init.cpp reference GetPerfSettings() unconditionally, so the
+# settings translation unit must always compile even with perf counters disabled;
+# the counter call-site macros stay gated behind REXGLUE_ENABLE_PERF_COUNTERS.
+replace_once(
+    "src/base/CMakeLists.txt",
+    """if (REXGLUE_ENABLE_PERF_COUNTERS)
+  target_sources(rexbase PRIVATE perf/counter.cpp)
+  target_compile_definitions(
+    rexbase PUBLIC $<$<NOT:$<CONFIG:Release>>:REXGLUE_ENABLE_PERF_COUNTERS>
+  )
+endif ()""",
+    """target_sources(rexbase PRIVATE perf/counter.cpp)
+if (REXGLUE_ENABLE_PERF_COUNTERS)
+  target_compile_definitions(
+    rexbase PUBLIC $<$<NOT:$<CONFIG:Release>>:REXGLUE_ENABLE_PERF_COUNTERS>
+  )
+endif ()""",
+)
+
+# Bionic exposes renameat2 only from API 30 and this port targets API 28, so
+# Android uses the portable no-replace move fallback instead of the Linux fast path.
+replace_once(
+    "src/filesystem/host_file_posix.cpp",
+    "int MoveNoReplace(const std::filesystem::path& from, const std::filesystem::path& to) {\n#if defined(__linux__)",
+    "int MoveNoReplace(const std::filesystem::path& from, const std::filesystem::path& to) {\n#if defined(__linux__) && !defined(__ANDROID__)",
+)
+replace_once(
+    "src/filesystem/host_file_posix.cpp",
+    "bool NoNativeExclusiveMove(int error) {",
+    "[[maybe_unused]] bool NoNativeExclusiveMove(int error) {",
+)
+
 # Install the maintained Android implementation as a separate translation unit.
 android_source = repo / "patches/rexglue/threading_android.cpp"
 android_threading = root / "src/base/threading_android.cpp"
@@ -285,8 +333,8 @@ replace_once(
 replace_once(
     "src/gpu/xenos/host/surface.h",
     "    kTypeIndexCAMetalLayer, /**< Presented via MoltenVK with VK_EXT_metal_surface. */\n",
-    "    kCAMetalLayer, /**< Presented via MoltenVK with VK_EXT_metal_surface. */\n"
-    "    kAndroidNativeWindow,\n",
+    "    kTypeIndexCAMetalLayer, /**< Presented via MoltenVK with VK_EXT_metal_surface. */\n"
+    "    kTypeIndexAndroidNativeWindow, /**< Presented via SDL's ANativeWindow on Android. */\n",
 )
 replace_once(
     "src/gpu/xenos/host/surface.h",
@@ -416,7 +464,7 @@ checks = {
     root / "src/base/CMakeLists.txt": "fiber_android.cpp",
     root / "src/base/crash_posix.cpp": "#if !REX_PLATFORM_ANDROID",
     root / "src/base/threading_android.cpp": "REX_PLATFORM_ANDROID",
-    root / "src/gpu/xenos/host/surface.h": "kAndroidNativeWindow",
+    root / "src/gpu/xenos/host/surface.h": "kTypeIndexAndroidNativeWindow",
     root / "src/gpu/xenos/host/vulkan/vulkan_presenter.cpp": "vkCreateAndroidSurfaceKHR",
     root / "src/ui/sdl3/sdl3_ui_driver.cpp": "SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER",
     root / "src/base/platform/file_posix.cpp": "defined(__ANDROID__)",

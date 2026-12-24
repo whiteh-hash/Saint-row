@@ -35,11 +35,21 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 
 This gate does not claim the game boots. It isolates the platform port before adding proprietary game data or attempting a full game build.
 
-A pinned preparation script and six focused patches are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`: Android target detection, Bionic library linkage, AArch64 fibers, SDL-to-Vulkan surface creation, native library path resolution, and SDL backend selection. The GitHub Actions workflow builds the SDK for `arm64-v8a` with API 28 and shared libc++; its current run is preparing the pinned source and submodules. The patches remain unverified until the build completes and its logs are inspected.
+A pinned preparation script and six focused patches are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`: Android target detection, Bionic library linkage, AArch64 fibers, SDL-to-Vulkan surface creation, native library path resolution, and SDL backend selection.
+
+**Build status (compile/link half of Gate A: verified).** The pinned ReXGlue v0.13.1 source with these patches builds cleanly for `arm64-v8a` with NDK r29 (29.0.14206865), API 28 and shared libc++. The build produced 17 shared and 18 static ARM64 Android-28 artifacts in `out/android-arm64/`, including `librexgpu-xenos-vulkan.so` (contains `VK_KHR_android_surface` and `vkCreateAndroidSurfaceKHR`; the loader is opened at runtime from `libvulkan.so`), the three SDL3 provider modules (`rexhid-sdl3`, `rexapu-sdl3`, `rexui-sdl3`), and `librexbase.so` linking `libdl` only (no `libpthread`/`librt`). Reaching a green build required five fixes that are now part of `apply_rexglue_android.py`:
+
+- `[[maybe_unused]]` for the Android shared-memory parameters in `memory_posix.cpp` that the ASharedMemory path ignores.
+- The maintained threading backend now uses `rex::string::CopyTruncating` (plus its `<rex/string/text.h>` include), renames a shadowed `lock`, and fixes `SetCurrentThreadName` to use `g_current_thread`.
+- `perf/counter.cpp` compiles unconditionally: `core_settings.h` and `init.cpp` reference `GetPerfSettings()` even with `REXGLUE_ENABLE_PERF_COUNTERS=OFF`, so that option previously broke linking on every platform.
+- Bionic declares `renameat2` only from API 30, so Android uses the portable no-replace move fallback.
+- The `Surface` `TypeIndex`/`TypeFlags` extension now adds `kTypeIndexAndroidNativeWindow`/`kTypeFlagAndroidNativeWindow` without renaming upstream `kTypeIndexCAMetalLayer` (the previous edit broke the `kTypeFlagCAMetalLayer` initializer).
+
+The Vulkan-surface half of the gate still needs the SDL3 Android activity and a host smoke test on real hardware; the symbol and extension code paths are present in the built provider.
 
 ## Known unknowns
 
-- Whether all ReXGlue 0.13.1 dependencies and SDL3 components build cleanly with the Android NDK.
+- Whether all ReXGlue 0.13.1 dependencies and SDL3 components build cleanly with the Android NDK. (Resolved: they do with the pinned patches; see the Gate A build status above.)
 - Whether the existing Vulkan Xenos backend is complete on Android or needs platform-specific fixes.
 - Which Android audio backend and lifecycle integration are least invasive.
 - Whether the open-world state can be entered reliably without running story missions.

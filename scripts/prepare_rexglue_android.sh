@@ -23,7 +23,7 @@ grep -q 'fiber_android.cpp' "$DEST/src/base/CMakeLists.txt"
 grep -q 'REX_PLATFORM_ANDROID' "$DEST/src/base/threading_android.cpp"
 grep -q 'threading_android.cpp' "$DEST/src/base/CMakeLists.txt"
 git -C "$DEST" diff --quiet -- src/base/threading_posix.cpp
-grep -q 'kAndroidNativeWindow' "$DEST/src/gpu/xenos/host/surface.h"
+grep -q 'kTypeIndexAndroidNativeWindow' "$DEST/src/gpu/xenos/host/surface.h"
 grep -q 'vkCreateAndroidSurfaceKHR' "$DEST/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp"
 grep -q 'SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER' "$DEST/src/ui/sdl3/sdl3_ui_driver.cpp"
 grep -q 'defined(__ANDROID__)' "$DEST/src/base/platform/file_posix.cpp"
