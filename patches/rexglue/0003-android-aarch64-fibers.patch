@@ -32,7 +32,7 @@ index 0000000..0000000 100644
  #include <cstdint>
  #include <vector>
  #endif
-@@ -337,12 +340,19 @@ struct REX_API Fiber {
+@@ -337,9 +340,16 @@ struct REX_API Fiber {
  #if REX_PLATFORM_WIN32
    void* handle_ = nullptr;
    bool is_thread_fiber_ = false;
