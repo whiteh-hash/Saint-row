@@ -18,12 +18,12 @@ The upstream iOS host confirms the title entry sequence and uses `--gpu.driver=v
 
 ## Android-specific implementation
 
-- Package an SDL3 Android activity and native library for `arm64-v8a`.
+- Package an SDL3 Android activity and native library for `arm64-v8a`. SDL3's `SDLActivity` loads the native library and calls the `SDL_main` entry point; include `SDL3/SDL_main.h` so the ReXGlue title-entry macro maps `main` to SDL's Android entry symbol.
 - Use SDL3's Android lifecycle and event pump; forward pause/resume and surface recreation rather than keeping a stale Vulkan surface.
 - Select `--gpu.driver=vulkan` and let the Xenos Vulkan provider create the Android surface.
 - Select `--apu.driver=sdl3` and `--hid.driver=sdl3` (confirm exact driver setting names against the generated runtime settings before shipping).
 - Keep a native SDL/ImGui touch overlay for movement, camera, actions and vehicle controls; retain gamepad support.
-- Store the game image, title update, save data, shader cache and settings in app-private storage. Never commit them.
+- Resolve the native runtime library directory with `dladdr`, not `/proc/self/exe` (Android points that symlink at `app_process64`). Store the game image, title update, save data, shader cache and settings in app-private storage. Never commit them.
 - Force landscape for the initial free-roam build. Do not add a story launcher or mission browser.
 
 ## Free-roam scope
