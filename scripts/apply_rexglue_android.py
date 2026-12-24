@@ -188,7 +188,7 @@ replace_once(
 )
 replace_once(
     "src/gpu/xenos/host/surface.h",
-    "    kCAMetalLayer, /**< Presented via MoltenVK with VK_EXT_metal_surface. */\n",
+    "    kTypeIndexCAMetalLayer, /**< Presented via MoltenVK with VK_EXT_metal_surface. */\n",
     "    kCAMetalLayer, /**< Presented via MoltenVK with VK_EXT_metal_surface. */\n"
     "    kAndroidNativeWindow,\n",
 )
