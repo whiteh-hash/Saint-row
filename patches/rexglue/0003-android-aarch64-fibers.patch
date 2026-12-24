@@ -1,0 +1,246 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Saint-row Android port
+Subject: [PATCH] base: add an AArch64 fiber backend for Android
+
+Bionic does not expose the ucontext APIs used by fiber_posix.cpp. Save and
+restore the AArch64 callee-saved register frame directly instead. Keep the
+existing ucontext backend for Linux and macOS. Bionic also lacks robust
+pthread mutex support used by the Linux recovery path.
+
+---
+ include/rex/platform/thread.h | 17 ++++++++++++++---
+ src/base/CMakeLists.txt       |  6 +++++-
+ src/base/fiber_posix.cpp      |  2 +-
+ src/base/threading_posix.cpp  |  4 ++--
+ src/base/fiber_android.cpp    | 139 +++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 158 insertions(+), 10 deletions(-)
+
+diff --git a/include/rex/platform/thread.h b/include/rex/platform/thread.h
+index 0000000..0000000 100644
+--- a/include/rex/platform/thread.h
++++ b/include/rex/platform/thread.h
+@@ -247,7 +247,8 @@ std::jthread Spawn(std::string_view name, F&& fn) {
+ 
+ }  // namespace rex::platform
+ 
+-#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
++#if REX_PLATFORM_ANDROID
++#include <cstdint>
++#include <vector>
++#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+ #if REX_PLATFORM_MAC && !defined(_XOPEN_SOURCE)
+ #define _XOPEN_SOURCE 700
+ #endif
+@@ -286,7 +287,14 @@ struct REX_API Fiber {
+ #if REX_PLATFORM_WIN32
+   void* handle_ = nullptr;
+   bool is_thread_fiber_ = false;
+-#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
++#elif REX_PLATFORM_ANDROID
++  void* sp_ = nullptr;
++  std::vector<u8> stack_;
++  void (*entry_)(void*) = nullptr;
++  void* arg_ = nullptr;
++  bool is_thread_fiber_ = false;
++  static void Trampoline();
++#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+   ucontext_t context_{};
+   std::vector<u8> stack_;
+   void (*entry_)(void*) = nullptr;
+diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -106,7 +106,6 @@ elseif (UNIX)
+             dynlib_posix.cpp
+             crash_posix.cpp
+             exception_handler_posix.cpp
+-            fiber_posix.cpp
+             instance_lock_posix.cpp
+             log_sink_posix.cpp
+             mapped_memory_posix.cpp
+@@ -127,6 +126,11 @@ elseif (UNIX)
+             utf8_posix.cpp
+   )
++  if (ANDROID)
++    target_sources(rexbase PRIVATE fiber_android.cpp)
++  else ()
++    target_sources(rexbase PRIVATE fiber_posix.cpp)
++  endif ()
+   if (APPLE)
+     target_sources(rexbase PRIVATE platform/locale_mac.cpp)
+     target_link_libraries(rexbase PRIVATE "-framework CoreFoundation")
+diff --git a/src/base/fiber_posix.cpp b/src/base/fiber_posix.cpp
+index 0000000..0000000 100644
+--- a/src/base/fiber_posix.cpp
++++ b/src/base/fiber_posix.cpp
+@@ -1,5 +1,5 @@
+ #include <rex/platform.h>
+-#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
++#if (REX_PLATFORM_LINUX || REX_PLATFORM_MAC) && !REX_PLATFORM_ANDROID
+ 
+ #include <rex/platform/thread.h>
+ 
+diff --git a/src/base/threading_posix.cpp b/src/base/threading_posix.cpp
+index 0000000..0000000 100644
+--- a/src/base/threading_posix.cpp
++++ b/src/base/threading_posix.cpp
+@@ -443,7 +443,7 @@ class PosixConditionBase {
+  public:
+   PosixConditionBase() {
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID
+     pthread_mutexattr_t attr;
+@@ -611,7 +611,7 @@ class PosixConditionBase {
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_LINUX && !REX_PLATFORM_ANDROID
+     if (result == EOWNERDEAD) {
+diff --git a/src/base/fiber_android.cpp b/src/base/fiber_android.cpp
+new file mode 100644
+index 0000000..0000000
+--- /dev/null
++++ b/src/base/fiber_android.cpp
+@@ -0,0 +1,139 @@
++/**
++ * @file        base/fiber_android.cpp
++ * @brief       Android/AArch64 backend for rex::platform::Fiber.
++ *
++ * Bionic does not provide getcontext/makecontext/swapcontext, so fibers swap
++ * stacks directly: callee-saved registers (x19-x30, d8-d15) are pushed on the
++ * current stack, the stack pointer is saved, and the target stack is loaded.
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include <rex/platform.h>
++#if REX_PLATFORM_ANDROID
++
++#include <rex/platform/thread.h>
++
++#include <cassert>
++#include <cstring>
++
++#if !defined(__aarch64__)
++#error "fiber_android.cpp only supports AArch64"
++#endif
++
++extern "C" {
++void rex_fiber_switch(void** save_sp, void* resume_sp);
++void rex_fiber_start();
++}
++
++static constexpr size_t kFrameSize = 160;
++static constexpr size_t kFrameX19 = 0;
++static constexpr size_t kFrameX29 = 80;
++static constexpr size_t kFrameX30 = 88;
++
++asm(R"(
++    .text
++    .p2align 4
++    .globl rex_fiber_switch
++    .hidden rex_fiber_switch
++    .type rex_fiber_switch, %function
++rex_fiber_switch:
++    sub  sp, sp, #160
++    stp  x19, x20, [sp, #0]
++    stp  x21, x22, [sp, #16]
++    stp  x23, x24, [sp, #32]
++    stp  x25, x26, [sp, #48]
++    stp  x27, x28, [sp, #64]
++    stp  x29, x30, [sp, #80]
++    stp  d8,  d9,  [sp, #96]
++    stp  d10, d11, [sp, #112]
++    stp  d12, d13, [sp, #128]
++    stp  d14, d15, [sp, #144]
++    mov  x2, sp
++    str  x2, [x0]
++    mov  sp, x1
++    ldp  x19, x20, [sp, #0]
++    ldp  x21, x22, [sp, #16]
++    ldp  x23, x24, [sp, #32]
++    ldp  x25, x26, [sp, #48]
++    ldp  x27, x28, [sp, #64]
++    ldp  x29, x30, [sp, #80]
++    ldp  d8,  d9,  [sp, #96]
++    ldp  d10, d11, [sp, #112]
++    ldp  d12, d13, [sp, #128]
++    ldp  d14, d15, [sp, #144]
++    add  sp, sp, #160
++    ret
++    .size rex_fiber_switch, .-rex_fiber_switch
++
++    .p2align 4
++    .globl rex_fiber_start
++    .hidden rex_fiber_start
++    .type rex_fiber_start, %function
++rex_fiber_start:
++    mov  x29, #0
++    mov  x30, #0
++    blr  x19
++    brk  #0xf000
++    .size rex_fiber_start, .-rex_fiber_start
++)");
++
++namespace rex::platform {
++
++namespace {
++thread_local Fiber* g_current_fiber = nullptr;
++}
++
++Fiber* Fiber::GetCurrent() {
++  return g_current_fiber;
++}
++
++Fiber* Fiber::ConvertCurrentThread() {
++  auto* fiber = new Fiber();
++  fiber->is_thread_fiber_ = true;
++  g_current_fiber = fiber;
++  return fiber;
++}
++
++Fiber* Fiber::Create(size_t stack_size, void (*entry)(void*), void* arg) {
++  auto* fiber = new Fiber();
++  fiber->entry_ = entry;
++  fiber->arg_ = arg;
++  fiber->stack_.resize(stack_size);
++
++  uintptr_t top = reinterpret_cast<uintptr_t>(fiber->stack_.data()) + fiber->stack_.size();
++  top &= ~uintptr_t(15);
++  uint8_t* frame = reinterpret_cast<uint8_t*>(top - kFrameSize);
++  std::memset(frame, 0, kFrameSize);
++  void (*trampoline)() = &Fiber::Trampoline;
++  void (*start)() = &rex_fiber_start;
++  std::memcpy(frame + kFrameX19, &trampoline, sizeof(trampoline));
++  std::memcpy(frame + kFrameX30, &start, sizeof(start));
++  (void)kFrameX29;
++  fiber->sp_ = frame;
++  return fiber;
++}
++
++/*static*/ void Fiber::Trampoline() {
++  Fiber* fiber = g_current_fiber;
++  fiber->entry_(fiber->arg_);
++  assert(false && "Fiber entry returned");
++}
++
++void Fiber::SwitchTo(Fiber* target) {
++  Fiber* from = g_current_fiber;
++  assert(from && target && from != target);
++  g_current_fiber = target;
++  rex_fiber_switch(&from->sp_, target->sp_);
++}
++
++void Fiber::Destroy() {
++  if (is_thread_fiber_) {
++    assert(g_current_fiber == this);
++    g_current_fiber = nullptr;
++  } else {
++    assert(this != g_current_fiber && "Destroy called on the currently running fiber");
++  }
++  delete this;
++}
++
++}  // namespace rex::platform
++
++#endif  // REX_PLATFORM_ANDROID
