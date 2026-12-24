@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Saint-row Android port
+Subject: [PATCH] cmake: recognize Android arm64 as a target platform
+
+The runtime already contains Android platform guards and Vulkan Android
+surface support, but the top-level build currently rejects Android and
+labels all non-Apple Unix targets as Linux. Give Android arm64 its own
+platform output directory so Android builds do not collide with Linux.
+
+---
+ CMakeLists.txt | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -183,6 +183,14 @@ if (WIN32)
+   elseif (REX_TARGET_PROCESSOR MATCHES "aarch64|ARM64|arm64")
+     set(REX_PLATFORM "win-arm64")
+   else ()
+     message(FATAL_ERROR "Unsupported Windows architecture: ${REX_TARGET_PROCESSOR}")
+   endif ()
++elseif (ANDROID)
++  if (CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a"
++      OR REX_TARGET_PROCESSOR MATCHES "aarch64|ARM64|arm64")
++    set(REX_PLATFORM "android-arm64")
++  else ()
++    message(FATAL_ERROR "ReXGlue Android builds currently require arm64-v8a (got ${CMAKE_ANDROID_ARCH_ABI})")
++  endif ()
+ elseif (UNIX AND NOT APPLE)
+   if (REX_TARGET_PROCESSOR MATCHES "AMD64|x86_64")
+     set(REX_PLATFORM "linux-amd64")
+@@ -200,7 +208,7 @@ elseif (APPLE)
+   else ()
+     set(REX_PLATFORM "mac-${REX_TARGET_PROCESSOR}")
+   endif ()
+ else ()
+-  message(FATAL_ERROR "Unsupported platform. ReXGlue supports Windows, Linux, and macOS only.")
++  message(FATAL_ERROR "Unsupported platform. ReXGlue Android port currently targets arm64-v8a; other supported platforms are Windows, Linux, and macOS.")
+ endif ()
+ 
+ # Build config as compile definition (multi-config generators don't know config at configure time)
