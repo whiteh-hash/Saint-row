@@ -244,6 +244,14 @@ replace_once(
 )
 replace_once(
     "src/base/CMakeLists.txt",
+    """            system_posix.cpp
+            threading_posix.cpp
+            utf8_posix.cpp""",
+    """            system_posix.cpp
+            utf8_posix.cpp""",
+)
+replace_once(
+    "src/base/CMakeLists.txt",
     """            utf8_posix.cpp
   )
   if (ANDROID)
