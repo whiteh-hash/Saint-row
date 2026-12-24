@@ -1,0 +1,79 @@
+name: Android ARM64 runtime build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "patches/rexglue/**"
+      - "scripts/**"
+      - ".github/workflows/android-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-rexglue-android:
+    name: ReXGlue Android arm64-v8a
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install build tools
+        run: |
+          sdkmanager "ndk;29.0.14206865" "cmake;3.31.6"
+          echo "$ANDROID_HOME/cmake/3.31.6/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - name: Fetch pinned ReXGlue SDK
+        run: |
+          git clone --depth 1 --branch v0.13.1 --recurse-submodules \
+            https://github.com/rexglue/rexglue-sdk.git .work/rexglue-sdk
+          git -C .work/rexglue-sdk submodule status --recursive
+          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0001-cmake-android-arm64-platform.patch"
+          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0001-cmake-android-arm64-platform.patch"
+
+      - name: Configure Android runtime
+        run: |
+          cmake -S .work/rexglue-sdk -B .work/build-android \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/29.0.14206865/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=26 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_BUILD_TESTS=OFF \
+            -DREXGLUE_ENABLE_TRACY=OFF \
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            -DREXGLUE_ENABLE_SANITIZERS=OFF \
+            -DREXGLUE_ENABLE_TSAN=OFF
+
+      - name: Build Android runtime libraries
+        run: cmake --build .work/build-android --parallel 2
+
+      - name: Verify ARM64 runtime outputs
+        run: |
+          test -d .work/rexglue-sdk/out/android-arm64
+          find .work/rexglue-sdk/out/android-arm64 -type f \( -name "*.so" -o -name "*.a" \) -print
+          test "$(find .work/rexglue-sdk/out/android-arm64 -type f -name "*.so" | wc -l)" -gt 0
+
+      - name: Upload Android runtime build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rexglue-android-arm64-runtime
+          path: |
+            .work/rexglue-sdk/out/android-arm64/
+            .work/build-android/CMakeCache.txt
+          if-no-files-found: warn
+          retention-days: 7
