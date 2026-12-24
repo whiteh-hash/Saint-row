@@ -1,0 +1,40 @@
+# Android porting investigation
+
+## Target
+
+An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused on Steelport free roam. Campaign progression, story missions, co-op and DLC are not initial deliverables. The game executable and data must come from the user's own legally obtained copy; no proprietary game files belong in this repository.
+
+## Verified technical findings
+
+- The upstream [SaintsRow3iOS](https://github.com/ibuhs/SaintsRow3iOS) project statically recompiles the Xbox 360 PowerPC executable with ReXGlue into native ARM64 C++.
+- Its host is not a complete Android-ready app. It contains an iOS UIKit/Objective-C++ shell, iOS-specific audio, touch UI and build configuration.
+- The iOS project can select the ReXGlue Xenos Vulkan renderer as an alternative to its Metal renderer. Its documented build links `rexgpu-xenos-vulkan`; MoltenVK supplies Vulkan on iOS.
+- ReXGlue 0.13.1 already has Android-specific platform flags, Android Vulkan surface declarations (`VK_KHR_android_surface`), Android Vulkan loader name (`libvulkan.so`) and Android shared-memory/threading code.
+- **Important blocker identified in source:** ReXGlue 0.13.1's top-level CMake platform detection still rejects Android and reports that only Windows, Linux and macOS are supported. Android support in individual source files is therefore not proof that the SDK currently builds as an Android target.
+- The iOS host requires replacement/adaptation of its UIKit lifecycle, input overlay, audio driver, storage paths and packaging. The game-specific PowerPC manifest and game fixes are separate from that host layer.
+
+## Porting route
+
+1. Pin and audit the exact ReXGlue revision and the SaintsRow3iOS source revision. Check upstream licenses before copying or modifying any project-specific files.
+2. Build ReXGlue's ARM64 Android runtime with the Android NDK. First patch the platform detection/output naming and then resolve every Android compile/link failure; do not assume the existing Android macros are sufficient.
+3. Build a minimal Android host around the existing title runtime and SDL3/Android activity lifecycle. Use the existing Xenos Vulkan backend and Android surface path; do not introduce a second renderer prematurely.
+4. Replace iOS-only audio with an Android audio driver, and adapt touch/gamepad input and app pause/resume.
+5. Stage the user's own verified game image privately, run ReXGlue code generation, and verify that the translated executable links against the Android runtime.
+6. Reach a repeatable free-roam entry point. Determine whether a clean save or a controlled in-game script can bypass campaign missions without breaking world initialization.
+7. Produce one debug APK and inspect logs/artifacts. Only then test on the Galaxy S20 FE (Snapdragon 865 / Adreno 650).
+
+## First engineering gate
+
+**Gate A — Android runtime compiles for arm64-v8a and creates a Vulkan surface.**
+
+This gate does not claim the game boots. It isolates the platform port before adding proprietary game data or attempting a full game build.
+
+## Known unknowns
+
+- Whether all ReXGlue 0.13.1 dependencies and SDL3 components build cleanly with the Android NDK.
+- Whether the existing Vulkan Xenos backend is complete on Android or needs platform-specific fixes.
+- Which Android audio backend and lifecycle integration are least invasive.
+- Whether the open-world state can be entered reliably without running story missions.
+- Actual performance, memory use, driver stability and thermal behavior on the target phone.
+
+No APK has been built or tested at this stage.
