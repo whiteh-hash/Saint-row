@@ -45,6 +45,8 @@ jobs:
           git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0001-cmake-android-arm64-platform.patch"
           git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0002-bionic-system-libraries.patch"
           git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0002-bionic-system-libraries.patch"
+          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0003-android-aarch64-fibers.patch"
+          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0003-android-aarch64-fibers.patch"
 
       - name: Configure Android runtime
         run: |
