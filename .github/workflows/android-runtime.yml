@@ -43,6 +43,8 @@ jobs:
           git -C .work/rexglue-sdk submodule status --recursive
           git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0001-cmake-android-arm64-platform.patch"
           git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0001-cmake-android-arm64-platform.patch"
+          git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0002-bionic-system-libraries.patch"
+          git -C .work/rexglue-sdk apply "$GITHUB_WORKSPACE/patches/rexglue/0002-bionic-system-libraries.patch"
 
       - name: Configure Android runtime
         run: |
@@ -50,7 +52,8 @@ jobs:
             -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/29.0.14206865/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=26 \
+            -DANDROID_PLATFORM=28 \
+            -DANDROID_STL=c++_shared \
             -DCMAKE_BUILD_TYPE=Release \
             -DREXGLUE_BUILD_TESTS=OFF \
             -DREXGLUE_ENABLE_TRACY=OFF \
