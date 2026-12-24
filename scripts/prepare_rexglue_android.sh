@@ -14,7 +14,7 @@ if [[ -e "$DEST" ]]; then
 fi
 
 mkdir -p "$(dirname -- "$DEST")"
-git clone --depth 1 --branch "$SDK_REF" --recurse-submodules "$SDK_URL" "$DEST"
+git clone --depth 1 --shallow-submodules --branch "$SDK_REF" --recurse-submodules "$SDK_URL" "$DEST"
 
 git -C "$DEST" apply --check "$PATCH_FILE"
 git -C "$DEST" apply "$PATCH_FILE"
@@ -41,6 +41,6 @@ grep -q 'SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER' "$DEST/src/ui/sdl3/sdl3_ui_driv
 grep -q 'defined(__ANDROID__)' "$DEST/src/base/platform/file_posix.cpp"
 grep -q 'UNIX AND NOT APPLE AND NOT ANDROID' "$DEST/thirdparty/CMakeLists.txt"
 
-echo "Prepared ReXGlue $SDK_REF for the initial Android arm64 CMake target."
+echo "Prepared ReXGlue $SDK_REF with Android ARM64, Bionic, fiber, Vulkan surface, library path and SDL backend patches."
 echo "Source: $DEST"
-echo "Note: this only applies the platform-identification patch; it does not prove the full SDK builds for Android."
+echo "This preparation step does not prove the full SDK builds for Android; run the Android runtime workflow to verify it."
