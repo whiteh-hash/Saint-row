@@ -125,42 +125,8 @@ replace_once(
 )
 replace_once(
     "src/base/threading_posix.cpp",
-    """void AndroidInitialize() {
-  if (rex::GetAndroidAPILevel() >= 26) {
-    g_android_libc = dlopen("libc.so", RTLD_NOW);
-    REX_ASSERT(g_android_libc != nullptr);
-    if (g_android_libc) {
-      g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
-          dlsym(g_android_libc, "pthread_getname_np"));
-      REX_ASSERT(g_android_pthread_getname_np != nullptr);
-    }
-  }
-}""",
-    """void AndroidInitialize() {
-  g_android_libc = dlopen("libc.so", RTLD_NOW);
-  REX_ASSERT(g_android_libc != nullptr);
-  if (g_android_libc) {
-    g_android_pthread_getname_np = reinterpret_cast<decltype(g_android_pthread_getname_np)>(
-        dlsym(g_android_libc, "pthread_getname_np"));
-    REX_ASSERT(g_android_pthread_getname_np != nullptr);
-  }
-}""",
-)
-replace_once(
-    "src/base/memory_posix.cpp",
-    "FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, size_t length,\n                                          PageAccess access, [[maybe_unused]] bool commit)",
-    "FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, size_t length,\n                                          [[maybe_unused]] PageAccess access, [[maybe_unused]] bool commit)",
-)
-replace_once(
-    "src/base/memory_posix.cpp",
-    "void CloseFileMappingHandle(FileMappingHandle handle, const std::filesystem::path& path) {",
-    "void CloseFileMappingHandle(FileMappingHandle handle,\n                            [[maybe_unused]] const std::filesystem::path& path) {",
-)
-
-# Bionic provides pthread and realtime APIs from libc; only libdl is separate.
-replace_once(
-    "src/base/threading_posix.cpp",
-    "#include <rex/main_android.h>\\n",
+    """#include <rex/main_android.h>
+""",
     "",
 )
 
