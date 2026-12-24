@@ -91,6 +91,17 @@ replace_once(
 # resolve them dynamically and retain the existing fallback if a symbol is absent.
 replace_once(
     "src/base/memory_posix.cpp",
+    "/** Builds a shm_open name from a path, hashing long names on macOS (31 character limit). */",
+    "#if !REX_PLATFORM_ANDROID\n/** Builds a shm_open name from a path, hashing long names on macOS (31 character limit). */",
+)
+replace_once(
+    "src/base/memory_posix.cpp",
+    "  return name;\n}\n\n#if REX_PLATFORM_ANDROID",
+    "  return name;\n}\n#endif  // !REX_PLATFORM_ANDROID\n\n#if REX_PLATFORM_ANDROID",
+)
+
+replace_once(
+    "src/base/memory_posix.cpp",
     """void AndroidInitialize() {
   if (rex::GetAndroidAPILevel() >= 26) {
     libandroid_ = dlopen("libandroid.so", RTLD_NOW);
@@ -428,6 +439,7 @@ checks = {
     root / "src/ui/sdl3/sdl3_ui_driver.cpp": "SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER",
     root / "src/base/platform/file_posix.cpp": "defined(__ANDROID__)",
     root / "src/base/memory_posix.cpp": "android_ASharedMemory_create_",
+    root / "src/base/memory_posix.cpp": "#if !REX_PLATFORM_ANDROID",
     root / "src/base/threading_posix.cpp": "g_android_pthread_getname_np",
     root / "src/gpu/CMakeLists.txt": "NOT WIN32 AND NOT APPLE AND NOT ANDROID",
     root / "thirdparty/CMakeLists.txt": "UNIX AND NOT APPLE AND NOT ANDROID",
