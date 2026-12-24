@@ -40,7 +40,8 @@ jobs:
 
       - name: Fetch pinned ReXGlue SDK
         run: |
-          git clone --depth 1 --branch v0.13.1 --recurse-submodules \
+          mkdir -p .work
+          git clone --depth 1 --shallow-submodules --branch v0.13.1 --recurse-submodules \
             https://github.com/rexglue/rexglue-sdk.git .work/rexglue-sdk
           git -C .work/rexglue-sdk submodule status --recursive
           git -C .work/rexglue-sdk apply --check "$GITHUB_WORKSPACE/patches/rexglue/0001-cmake-android-arm64-platform.patch"
