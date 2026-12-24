@@ -15,6 +15,7 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 - The SDK already loads and declares `VK_KHR_android_surface`, but the UI/native-window bridge and Vulkan presenter lacked Android surface creation. A patch now carries SDL's `ANativeWindow` pointer through `NativeWindow` and calls `vkCreateAndroidSurfaceKHR`.
 - ReXGlue's base target requires Iconv. Bionic's `iconv_open`, `iconv` and `iconv_close` were introduced in Android API 28, so the initial Android build target is API 28 rather than API 26.
 - **Important blocker identified in source:** ReXGlue 0.13.1's top-level CMake platform detection still rejects Android and reports that only Windows, Linux and macOS are supported. Android support in individual source files is therefore not proof that the SDK currently builds as an Android target.
+- SDL3 is already configured as a shared library in ReXGlue, but the upstream third-party CMake file also enabled desktop Linux X11, Wayland, ALSA, PulseAudio and PipeWire backends on Android. A patch now excludes Android from that desktop-only backend block, leaving SDL's Android providers available.
 - The iOS host requires replacement/adaptation of its UIKit lifecycle, input overlay, audio driver, storage paths and packaging. The game-specific PowerPC manifest and game fixes are separate from that host layer.
 - The upstream SaintsRow3iOS repository does not show a published release, and its project-specific reuse terms need review before any of its host code is copied. ReXGlue itself identifies its SDK under BSD-3-Clause.
 
@@ -34,7 +35,7 @@ An unofficial Android adaptation of **Saints Row: The Third (Xbox 360)** focused
 
 This gate does not claim the game boots. It isolates the platform port before adding proprietary game data or attempting a full game build.
 
-A pinned preparation script and four focused patches are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`: Android target detection, Bionic library linkage, AArch64 fibers, and the SDL-to-Vulkan Android surface bridge. A GitHub Actions workflow at `.github/workflows/android-runtime.yml` is configured to build the full SDK for `arm64-v8a` with API 28 and the shared C++ runtime. The workflow is configured to compile the complete SDK for `arm64-v8a`; the current run is pending. The patches remain unverified until the build completes and its logs are inspected.
+A pinned preparation script and six focused patches are in `scripts/prepare_rexglue_android.sh` and `patches/rexglue/`: Android target detection, Bionic library linkage, AArch64 fibers, and the SDL-to-Vulkan Android surface bridge. A GitHub Actions workflow at `.github/workflows/android-runtime.yml` is configured to build the full SDK for `arm64-v8a` with API 28 and the shared C++ runtime. The workflow is configured to compile the complete SDK for `arm64-v8a`; the current run is pending. The patches remain unverified until the build completes and its logs are inspected.
 
 ## Known unknowns
 
